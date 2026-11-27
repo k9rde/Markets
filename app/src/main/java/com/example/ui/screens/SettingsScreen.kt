@@ -1,0 +1,1431 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.AppLockScope
+import com.example.data.AppSettings
+import com.example.data.AppThemeMode
+import com.example.data.SettingsRepository
+import com.example.model.DebtRecord
+import com.example.model.ExpenseRecord
+import com.example.model.InventoryItem
+import com.example.utils.ReportExporter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun SettingsScreen(
+    settings: AppSettings,
+    isGuestMode: Boolean,
+    userName: String,
+    items: List<InventoryItem>,
+    debts: List<DebtRecord>,
+    expenses: List<ExpenseRecord>,
+    grossProfit: Double,
+    netProfit: Double,
+    isMutating: Boolean,
+    isSyncingFx: Boolean,
+    onBack: () -> Unit,
+    onSaveStoreName: (String) -> Unit,
+    onSelectCurrency: (String) -> Unit,
+    onUpdateIraqiUsdRate: (Double) -> Unit,
+    onSyncIraqiUsdFromSite: () -> Unit,
+    onUpdateThresholds: (Int, Int) -> Unit,
+    onResetDefaultThresholds: () -> Unit,
+    onToggleAutoNotify: (Boolean) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onEnableAppLock: (String, AppLockScope) -> Unit,
+    onChangeAppLockPin: (String) -> Unit,
+    onDisableAppLock: () -> Unit,
+    onToggleBiometric: (Boolean) -> Unit,
+    onSelectLockScope: (AppLockScope) -> Unit,
+    onLoadStarterPack: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    BackHandler(enabled = true) { onBack() }
+
+    val context = LocalContext.current
+    val isDark = isAppInDarkSurface()
+    val biometricSupported = remember(context) { isBiometricHardwareReady(context) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
+    var showEditUsdRateDialog by remember { mutableStateOf(false) }
+    var showStarterPackDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+    var showPinSetupDialog by remember { mutableStateOf(false) }
+    var isChangingPin by remember { mutableStateOf(false) }
+
+    val currencies = listOf("د.ع", "ر.س", "ج.م", "د.أ", "د.إ", "$")
+
+    val accentEmerald = if (isDark) Color(0xFF34D399) else Color(0xFF047857)
+    val accentIndigo = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5)
+    val accentAmber = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    val accentRed = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
+    val accentTeal = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0B6E65)
+    val accentSlate = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val accentOrange = if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C)
+    val accentBlue = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val accentPurple = if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 1. iOS-Style Store Profile Header Card
+        item(key = "settings_profile_header") {
+            LiquidGlassPanel(
+                cornerRadius = 24.dp,
+                tintColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
+                        contentDescription = settings.storeName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.5.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = settings.storeName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isGuestMode) "وضع الضيف • حفظ محلي على الجهاز"
+                            else "حساب Google • $userName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        onClick = { showEditNameDialog = true },
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_edit_store_name_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "تعديل اسم المتجر",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "تعديل",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. General Settings Group (Currency + Theme)
+        item(key = "settings_group_general") {
+            SettingsGroupHeader("عام والمظهر")
+            LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Currency Row
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Filled.CurrencyExchange,
+                                    color = accentEmerald
+                                )
+                                Column {
+                                    Text("العملة الافتراضية", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("تظهر في الأسعار والأرباح والديون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = settings.currencySymbol,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            currencies.forEach { symbol ->
+                                LiquidGlassChip(
+                                    selected = settings.currencySymbol == symbol,
+                                    onClick = { onSelectCurrency(symbol) },
+                                    label = symbol
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsDivider()
+
+                    // Theme Row
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Filled.Palette,
+                                color = accentIndigo
+                            )
+                            Column {
+                                Text("مظهر التطبيق", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text("اختر الوضع النهاري أو الليلي أو التلقائي", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val themeMeta = listOf(
+                                Triple(AppThemeMode.SYSTEM, "تلقائي", Icons.Filled.Smartphone),
+                                Triple(AppThemeMode.LIGHT, "نهاري", Icons.Filled.LightMode),
+                                Triple(AppThemeMode.DARK, "ليلي", Icons.Filled.DarkMode)
+                            )
+                            themeMeta.forEach { (mode, shortLabel, icon) ->
+                                LiquidGlassChip(
+                                    selected = settings.themeMode == mode,
+                                    onClick = { onSelectThemeMode(mode) },
+                                    label = shortLabel,
+                                    leadingIcon = icon,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2B. Iraqi Market Daily USD Exchange Rate Group
+        item(key = "settings_group_iraqi_usd") {
+            val updatedToday = settings.isUsdRateUpdatedToday()
+            val todayLabel = remember { SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date()) }
+            var converterAmountText by remember { mutableStateOf("100") }
+            var convertUsdToIqd by remember { mutableStateOf(true) }
+
+            SettingsGroupHeader("سعر صرف الدولار في السوق العراقي")
+            LiquidGlassPanel(
+                cornerRadius = 22.dp,
+                tintColor = accentEmerald,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Header + Today's Daily Status Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Filled.AttachMoney,
+                                color = accentEmerald
+                            )
+                            Column {
+                                Text(
+                                    text = "سعر السوق العراقي",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "التسعير اليومي • $todayLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        val statusColor = if (updatedToday) accentEmerald else accentAmber
+                        val statusText = when {
+                            updatedToday -> {
+                                val timeStr = SimpleDateFormat("HH:mm", Locale.US)
+                                    .format(Date(settings.iraqiUsdRateUpdatedAtMillis))
+                                "محدّث اليوم $timeStr"
+                            }
+                            settings.iraqiUsdRateUpdatedAtMillis > 0L -> {
+                                val lastDateStr = SimpleDateFormat("MM/dd", Locale.US)
+                                    .format(Date(settings.iraqiUsdRateUpdatedAtMillis))
+                                "آخر تحديث $lastDateStr"
+                            }
+                            else -> "اضبط سعر اليوم"
+                        }
+                        Surface(
+                            color = statusColor.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Stacked Rate Display: 1 USD on top, 100 USD directly underneath
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.56f else 0.78f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, accentEmerald.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "سعر صرف الدولار اليوم",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${formatNumber(settings.iraqiRatePerOneUsd)} د.ع",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentEmerald
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "سعر صرف الـ 100 دولار",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${formatNumber(settings.iraqiUsdRatePer100)} د.ع",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    // Daily Quick Controls (-500 / Edit / +500 / Confirm Today)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                onUpdateIraqiUsdRate(settings.iraqiUsdRatePer100 - 500.0)
+                            },
+                            enabled = settings.iraqiUsdRatePer100 > SettingsRepository.MIN_IRAQI_USD_RATE_PER_100,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_usd_decrement_500")
+                        ) {
+                            Text(
+                                text = "-500",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+
+                        Surface(
+                            onClick = { showEditUsdRateDialog = true },
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_usd_edit_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = "تعديل سعر الصرف",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "تحديد سعر اليوم",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                onUpdateIraqiUsdRate(settings.iraqiUsdRatePer100 + 500.0)
+                            },
+                            enabled = settings.iraqiUsdRatePer100 < SettingsRepository.MAX_IRAQI_USD_RATE_PER_100,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_usd_increment_500")
+                        ) {
+                            Text(
+                                text = "+500",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
+                    // Live Sync from iraqsm.com/fx button
+                    Surface(
+                        onClick = onSyncIraqiUsdFromSite,
+                        enabled = !isSyncingFx,
+                        color = accentEmerald.copy(alpha = 0.16f),
+                        contentColor = accentEmerald,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, accentEmerald.copy(alpha = 0.38f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_usd_sync_from_site")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isSyncingFx) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = accentEmerald,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "جاري تحديث السعر اليومي...",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = "تحديث السعر تلقائياً",
+                                    tint = accentEmerald,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "تحديث السعر تلقائياً",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    if (!updatedToday) {
+                        Surface(
+                            onClick = { onUpdateIraqiUsdRate(settings.iraqiUsdRatePer100) },
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_usd_confirm_today")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = accentEmerald,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "تثبيت السعر الحالي لليوم (${formatNumber(settings.iraqiUsdRatePer100)} د.ع)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    // Instant Quick Converter
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "حاسبة سريعة بسعر اليوم",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                onClick = {
+                                    convertUsdToIqd = !convertUsdToIqd
+                                    converterAmountText = if (convertUsdToIqd) "100" else settings.iraqiUsdRatePer100.toLong().toString()
+                                },
+                                color = accentIndigo.copy(alpha = 0.14f),
+                                contentColor = accentIndigo,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SwapHoriz,
+                                        contentDescription = "تبديل اتجاه التحويل",
+                                        tint = accentIndigo,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = if (convertUsdToIqd) "دولار ← دينار" else "دينار ← دولار",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        val inputAmount = converterAmountText.toDoubleOrNull() ?: 0.0
+                        val convertedResult = if (convertUsdToIqd) {
+                            inputAmount * settings.iraqiRatePerOneUsd
+                        } else {
+                            if (settings.iraqiRatePerOneUsd > 0.0) inputAmount / settings.iraqiRatePerOneUsd else 0.0
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = converterAmountText,
+                                onValueChange = { raw ->
+                                    val filtered = raw.filter { it.isDigit() || it == '.' }.take(12)
+                                    converterAmountText = filtered
+                                },
+                                label = { Text(if (convertUsdToIqd) "المبلغ ($)" else "المبلغ (د.ع)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_usd_converter_input")
+                            )
+                            Surface(
+                                color = accentEmerald.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, accentEmerald.copy(alpha = 0.30f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    Text(
+                                        text = "المقابل",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (convertUsdToIqd) {
+                                            "${formatNumber(convertedResult)} د.ع"
+                                        } else {
+                                            "$${formatNumber(convertedResult)}"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentEmerald,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Expiry Alerts Configuration Group (Clean Steppers instead of cluttered sliders)
+        item(key = "settings_group_alerts") {
+            SettingsGroupHeader("تنبيهات انتهاء الصلاحية")
+            LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Early Warning Stepper Row
+                    SettingsStepperRow(
+                        icon = Icons.Filled.Schedule,
+                        iconColor = accentAmber,
+                        title = "التحذير المبكر",
+                        subtitle = "ينبهك قبل انتهاء الصلاحية بـ",
+                        valueLabel = "${settings.earlyWarningDays} يوم",
+                        canDecrement = settings.earlyWarningDays > settings.finalWarningDays + 1,
+                        canIncrement = settings.earlyWarningDays < 30,
+                        onDecrement = {
+                            onUpdateThresholds(settings.earlyWarningDays - 1, settings.finalWarningDays)
+                        },
+                        onIncrement = {
+                            onUpdateThresholds(settings.earlyWarningDays + 1, settings.finalWarningDays)
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    // Final Warning Stepper Row
+                    SettingsStepperRow(
+                        icon = Icons.Filled.WarningAmber,
+                        iconColor = accentRed,
+                        title = "التحذير الأخير العاجل",
+                        subtitle = "إنذار نهائي قبل الانتهاء بـ",
+                        valueLabel = "${settings.finalWarningDays} أيام",
+                        canDecrement = settings.finalWarningDays > 1,
+                        canIncrement = settings.finalWarningDays < settings.earlyWarningDays - 1 && settings.finalWarningDays < 14,
+                        onDecrement = {
+                            onUpdateThresholds(settings.earlyWarningDays, settings.finalWarningDays - 1)
+                        },
+                        onIncrement = {
+                            onUpdateThresholds(settings.earlyWarningDays, settings.finalWarningDays + 1)
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    // Auto Notify Switch Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Filled.NotificationsActive,
+                                color = accentTeal
+                            )
+                            Column {
+                                Text("إشعار تلقائي عند الفتح", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text("إرسال تنبيه فوري عند وجود مواد قريبة الانتهاء", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Switch(
+                            checked = settings.autoNotifyOnStart,
+                            onCheckedChange = onToggleAutoNotify,
+                            modifier = Modifier.testTag("settings_auto_notify_switch")
+                        )
+                    }
+
+                    if (settings.earlyWarningDays != 14 || settings.finalWarningDays != 7) {
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Filled.RestartAlt,
+                            iconColor = accentSlate,
+                            title = "استعادة المدة الافتراضية",
+                            subtitle = "إعادة ضبط التحذير إلى ١٤ يوم و ٧ أيام",
+                            trailingText = "إعادة ضبط",
+                            onClick = onResetDefaultThresholds
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Reports & Quick Tools Group
+        item(key = "settings_group_reports") {
+            SettingsGroupHeader("التقارير والبيانات")
+            LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsActionRow(
+                        icon = Icons.Filled.Description,
+                        iconColor = accentEmerald,
+                        title = "تصدير الجرد الكامل",
+                        subtitle = if (items.isEmpty()) "لا توجد أصناف بعد" else "مشاركة قائمة المنتجات والقيمة المالية",
+                        trailingText = "${items.size} صنف",
+                        enabled = items.isNotEmpty(),
+                        onClick = {
+                            val text = ReportExporter.buildInventoryReport(
+                                storeName = settings.storeName,
+                                currency = settings.currencySymbol,
+                                items = items,
+                                earlyDays = settings.earlyWarningDays,
+                                finalDays = settings.finalWarningDays
+                            )
+                            ReportExporter.shareTextReport(context, "تقرير الجرد الكامل", text)
+                        },
+                        modifier = Modifier.testTag("export_inventory_report")
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        icon = Icons.Filled.WarningAmber,
+                        iconColor = accentOrange,
+                        title = "تصدير تنبيهات الصلاحية",
+                        subtitle = if (items.isEmpty()) "لا توجد أصناف بعد" else "مشاركة المواد المنتهية والقريبة من الانتهاء",
+                        trailingText = "مشاركة",
+                        enabled = items.isNotEmpty(),
+                        onClick = {
+                            val text = ReportExporter.buildExpiryAlertReport(
+                                storeName = settings.storeName,
+                                items = items,
+                                earlyDays = settings.earlyWarningDays,
+                                finalDays = settings.finalWarningDays
+                            )
+                            ReportExporter.shareTextReport(context, "تقرير تنبيهات الصلاحية", text)
+                        },
+                        modifier = Modifier.testTag("export_expiry_report")
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        icon = Icons.Filled.AccountBalanceWallet,
+                        iconColor = accentBlue,
+                        title = "تصدير كشف الديون",
+                        subtitle = if (debts.isEmpty()) "دفتر الديون فارغ" else "مشاركة ديون الزبائن ومستحقات الموردين",
+                        trailingText = "${debts.size} سجل",
+                        enabled = debts.isNotEmpty(),
+                        onClick = {
+                            val text = ReportExporter.buildDebtsReport(
+                                storeName = settings.storeName,
+                                currency = settings.currencySymbol,
+                                debts = debts
+                            )
+                            ReportExporter.shareTextReport(context, "كشف الديون", text)
+                        },
+                        modifier = Modifier.testTag("export_debts_report")
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        icon = Icons.Filled.ReceiptLong,
+                        iconColor = accentEmerald,
+                        title = "تصدير تقرير المصروفات والأرباح",
+                        subtitle = if (expenses.isEmpty()) "لا توجد مصروفات مسجلة" else "مشاركة المصروفات وصافي الربح التقديري",
+                        trailingText = "${expenses.size} مصروف",
+                        enabled = expenses.isNotEmpty() || items.isNotEmpty(),
+                        onClick = {
+                            val totalExp = expenses.sumOf { it.amount }
+                            val text = ReportExporter.buildExpensesProfitReport(
+                                storeName = settings.storeName,
+                                currency = settings.currencySymbol,
+                                grossProfit = grossProfit,
+                                totalExpenses = totalExp,
+                                netProfit = netProfit,
+                                expenses = expenses
+                            )
+                            ReportExporter.shareTextReport(context, "تقرير المصروفات والأرباح", text)
+                        },
+                        modifier = Modifier.testTag("export_expenses_report")
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        icon = Icons.Filled.AutoAwesome,
+                        iconColor = accentPurple,
+                        title = "إضافة أصناف نموذجية جاهزة",
+                        subtitle = "ملء سريع بـ ١٠ منتجات عبر أقسام الأسواق",
+                        trailingText = "إضافة",
+                        enabled = !isMutating,
+                        onClick = { showStarterPackDialog = true },
+                        modifier = Modifier.testTag("load_starter_pack_button")
+                    )
+                }
+            }
+        }
+
+        // 5. Security & App Lock Group
+        item(key = "settings_group_security") {
+            SettingsGroupHeader("الأمان والخصوصية")
+            LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Filled.Lock,
+                                color = accentIndigo
+                            )
+                            Column {
+                                Text("قفل الأمان برمز سري", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (settings.appLockEnabled) "مفعل • يحمي بياناتك الحساسة" else "حماية التطبيق أو الديون والمصروفات",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.appLockEnabled,
+                            onCheckedChange = { wantEnable ->
+                                if (wantEnable) {
+                                    isChangingPin = false
+                                    showPinSetupDialog = true
+                                } else {
+                                    onDisableAppLock()
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_app_lock_switch")
+                        )
+                    }
+
+                    if (settings.appLockEnabled) {
+                        SettingsDivider()
+
+                        SettingsActionRow(
+                            icon = Icons.Filled.Key,
+                            iconColor = accentAmber,
+                            title = "تغيير الرمز السري",
+                            subtitle = "تحديث رمز الحماية المكون من ٤ أرقام",
+                            trailingText = "تعديل",
+                            onClick = {
+                                isChangingPin = true
+                                showPinSetupDialog = true
+                            },
+                            modifier = Modifier.testTag("settings_change_pin")
+                        )
+
+                        SettingsDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Filled.Fingerprint,
+                                    color = accentTeal
+                                )
+                                Column {
+                                    Text("الفتح بالبصمة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = if (biometricSupported) "استخدام مستشعر البصمة أو الوجه" else "البصمة غير متوفرة على هذا الجهاز",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = settings.biometricEnabled && biometricSupported,
+                                enabled = biometricSupported,
+                                onCheckedChange = onToggleBiometric,
+                                modifier = Modifier.testTag("settings_biometric_switch")
+                            )
+                        }
+
+                        SettingsDivider()
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Filled.Security,
+                                    color = accentPurple
+                                )
+                                Column {
+                                    Text("نطاق القفل", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("اختر ما يتم قفله بالرمز السري", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LiquidGlassChip(
+                                    selected = settings.lockScope == AppLockScope.SENSITIVE_SECTIONS,
+                                    onClick = { onSelectLockScope(AppLockScope.SENSITIVE_SECTIONS) },
+                                    label = "الديون والأرباح فقط",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                LiquidGlassChip(
+                                    selected = settings.lockScope == AppLockScope.APP_STARTUP,
+                                    onClick = { onSelectLockScope(AppLockScope.APP_STARTUP) },
+                                    label = "التطبيق بالكامل",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Account Action Group
+        item(key = "settings_group_account") {
+            SettingsGroupHeader("الحساب")
+            LiquidGlassPanel(
+                cornerRadius = 22.dp,
+                tintColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SettingsActionRow(
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    iconColor = MaterialTheme.colorScheme.error,
+                    title = if (isGuestMode) "تسجيل الدخول عبر Google" else "تسجيل الخروج",
+                    subtitle = if (isGuestMode) "الانتقال لمزامنة بياناتك على السحابة" else "الخروج من الحساب الحالي ($userName)",
+                    trailingText = "",
+                    onClick = { showSignOutDialog = true },
+                    modifier = Modifier.testTag("settings_sign_out_button")
+                )
+            }
+        }
+    }
+
+    if (showEditNameDialog) {
+        var draftName by remember(settings.storeName) { mutableStateOf(settings.storeName) }
+        AlertDialog(
+            onDismissRequest = { showEditNameDialog = false },
+            title = { Text("تعديل اسم المتجر") },
+            text = {
+                OutlinedTextField(
+                    value = draftName,
+                    onValueChange = { if (it.length <= 60) draftName = it },
+                    label = { Text("اسم السوبرماركت / المحل") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_store_name_input")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSaveStoreName(draftName)
+                        showEditNameDialog = false
+                    },
+                    modifier = Modifier.testTag("settings_save_store_name")
+                ) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNameDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (showEditUsdRateDialog) {
+        var draftRateText by remember(settings.iraqiUsdRatePer100) {
+            mutableStateOf(settings.iraqiUsdRatePer100.toLong().toString())
+        }
+        val parsedRate = draftRateText.toDoubleOrNull()
+        val isRateValid = parsedRate != null &&
+            parsedRate in SettingsRepository.MIN_IRAQI_USD_RATE_PER_100..SettingsRepository.MAX_IRAQI_USD_RATE_PER_100
+        AlertDialog(
+            onDismissRequest = { showEditUsdRateDialog = false },
+            title = { Text("تحديث سعر الدولار في السوق العراقي") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "أدخل سعر الـ 100 دولار (الورقة) بالدينار العراقي لليوم:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = draftRateText,
+                        onValueChange = { raw ->
+                            draftRateText = raw.filter { it.isDigit() }.take(7)
+                        },
+                        label = { Text("سعر 100$ (د.ع)") },
+                        placeholder = { Text("مثال: 150000") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = draftRateText.isNotEmpty() && !isRateValid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_usd_rate_input")
+                    )
+                    if (isRateValid && parsedRate != null) {
+                        Text(
+                            text = "يعادل: 1 دولار = ${formatNumber(parsedRate / 100.0)} د.ع",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = accentEmerald
+                        )
+                    } else if (draftRateText.isNotEmpty()) {
+                        Text(
+                            text = "أدخل قيمة صحيحة بين 50,000 و 500,000 د.ع",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = isRateValid,
+                    onClick = {
+                        parsedRate?.let {
+                            onUpdateIraqiUsdRate(it)
+                            showEditUsdRateDialog = false
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_save_usd_rate")
+                ) { Text("حفظ سعر اليوم") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditUsdRateDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (showStarterPackDialog) {
+        AlertDialog(
+            onDismissRequest = { showStarterPackDialog = false },
+            title = { Text("إضافة أصناف نموذجية") },
+            text = { Text("سيتم إضافة ١٠ منتجات نموذجية تشمل الألبان والأجبان والحلويات واللحوم والمثلجات والمنظفات لتجربة التنبيهات فوراً.") },
+            confirmButton = {
+                Button(onClick = {
+                    showStarterPackDialog = false
+                    onLoadStarterPack()
+                }) { Text("إضافة الآن") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStarterPackDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = { Text(if (isGuestMode) "الانتقال لتسجيل الدخول" else "تأكيد تسجيل الخروج") },
+            text = {
+                Text(
+                    if (isGuestMode) "سيتم فتح شاشة تسجيل الدخول لاختيار حساب Google مع بقاء بياناتك المحلية محفوظة على الجهاز."
+                    else "هل تريد تسجيل الخروج من الحساب الحالي؟"
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showSignOutDialog = false
+                    onSignOut()
+                }) { Text("متابعة") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (showPinSetupDialog) {
+        PinSetupDialog(
+            isChangingPin = isChangingPin,
+            onDismiss = { showPinSetupDialog = false },
+            onPinConfirmed = { newPin ->
+                showPinSetupDialog = false
+                if (isChangingPin) {
+                    onChangeAppLockPin(newPin)
+                } else {
+                    onEnableAppLock(newPin, settings.lockScope)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingsGroupHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
+        modifier = Modifier.padding(start = 58.dp, end = 14.dp)
+    )
+}
+
+@Composable
+private fun SettingsIconBadge(
+    icon: ImageVector,
+    color: Color
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsStepperRow(
+    icon: ImageVector,
+    iconColor: Color,
+    title: String,
+    subtitle: String,
+    valueLabel: String,
+    canDecrement: Boolean,
+    canIncrement: Boolean,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            SettingsIconBadge(icon = icon, color = iconColor)
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
+                IconButton(
+                    onClick = onDecrement,
+                    enabled = canDecrement,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Remove,
+                        contentDescription = "إنقاص",
+                        tint = if (canDecrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Surface(
+                color = iconColor.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = iconColor,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
+                IconButton(
+                    onClick = onIncrement,
+                    enabled = canIncrement,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = "زيادة",
+                        tint = if (canIncrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    iconColor: Color,
+    title: String,
+    subtitle: String,
+    trailingText: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            SettingsIconBadge(icon = icon, color = if (enabled) iconColor else Color.Gray)
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (trailingText.isNotEmpty()) {
+                Text(
+                    text = trailingText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}

@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">أسواقي</string>
+    <string name="app_subtitle">نظام إدارة المخزون وتتبع تواريخ الصلاحية</string>
+    <string name="auth_title">إدارة وجرد مخزون الأسواق</string>
+    <string name="auth_description">سجل دخولك لحفظ بيانات الجرد والمخزون وتنبيهات انتهاء الصلاحية بأمان على السحابة.</string>
+    <string name="auth_sign_in_google">تسجيل الدخول عبر Google</string>
+    <string name="auth_continue_as_guest">الدخول كضيف (حفظ محلي)</string>
+    <string name="auth_guest_note">وضع الضيف يحفظ بيانات المخزون محلياً على الجهاز بدون مزامنة سحابية.</string>
+    <string name="nav_dashboard">الرئيسية</string>
+    <string name="nav_inventory">المخزون</string>
+    <string name="nav_stocktake">الجرد</string>
+    <string name="nav_alerts">التنبيهات</string>
+    <string name="nav_debts">الديون</string>
+    <string name="nav_expenses">المصروفات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="notif_channel_final_name">تحذير أخير لانتهاء الصلاحية</string>
+    <string name="notif_channel_final_desc">تنبيهات عاجلة للمنتجات التي يتبقى على انتهائها أسبوع أو أقل</string>
+    <string name="notif_channel_warning_name">تحذير مبكر للصلاحية (أسبوعان)</string>
+    <string name="notif_channel_warning_desc">تنبيهات مبكرة للمنتجات التي يتبقى على انتهائها أسبوعان</string>
+    <string name="error_generic_loading">تعذر تحميل بيانات المخزون، يرجى المحاولة مجدداً.</string>
+    <string name="sign_out">تسجيل الخروج</string>
+</resources>

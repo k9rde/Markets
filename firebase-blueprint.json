@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "A supermarket product batch with stock count, pricing, production date, and expiration date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name."
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Optional SKU or barcode."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "SWEETS",
+            "DAIRY",
+            "CHEESE",
+            "MEAT",
+            "FROZEN",
+            "SOFT_DRINKS",
+            "NATURAL_DRINKS",
+            "HOUSEHOLD_ITEMS",
+            "HOME_SUPPLIES",
+            "CLEANING",
+            "CANNED",
+            "BAKERY",
+            "PRODUCE",
+            "BEVERAGES",
+            "SNACKS",
+            "OTHER"
+          ],
+          "description": "Supermarket aisle department."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measure (e.g. حبة، كرتون، كيلو)."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Current stock quantity on hand."
+        },
+        "minStock": {
+          "type": "integer",
+          "description": "Low-stock alert threshold."
+        },
+        "costPrice": {
+          "type": "number",
+          "description": "Unit purchase cost."
+        },
+        "sellingPrice": {
+          "type": "number",
+          "description": "Unit retail selling price."
+        },
+        "productionDateMillis": {
+          "type": "integer",
+          "description": "Production date in UTC epoch milliseconds (start of day)."
+        },
+        "expirationDateMillis": {
+          "type": "integer",
+          "description": "Expiration date in UTC epoch milliseconds (start of day)."
+        },
+        "batchNumber": {
+          "type": "string",
+          "description": "Optional lot/batch identifier."
+        },
+        "supplierName": {
+          "type": "string",
+          "description": "Optional supplier or distributor name."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional storage or shelf notes."
+        },
+        "lastCountedAtMillis": {
+          "type": "integer",
+          "description": "Optional timestamp of last physical inventory count in epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "unit",
+        "quantity",
+        "minStock",
+        "costPrice",
+        "sellingPrice",
+        "productionDateMillis",
+        "expirationDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable inventory movement and physical stock count log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid."
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Referenced inventory item document ID."
+        },
+        "itemName": {
+          "type": "string",
+          "description": "Product name snapshot at log time."
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Optional barcode snapshot."
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "CREATE",
+            "UPDATE",
+            "COUNT",
+            "STOCK_IN",
+            "STOCK_OUT",
+            "DISPOSE_EXPIRED",
+            "DELETE"
+          ],
+          "description": "Type of stock operation."
+        },
+        "previousQty": {
+          "type": "integer",
+          "description": "Stock quantity before the action."
+        },
+        "newQty": {
+          "type": "integer",
+          "description": "Stock quantity after the action."
+        },
+        "difference": {
+          "type": "integer",
+          "description": "Signed variance (newQty - previousQty)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional reason or count note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "itemId",
+        "itemName",
+        "actionType",
+        "previousQty",
+        "newQty",
+        "difference",
+        "createdAt"
+      ]
+    },
+    "DebtRecord": {
+      "title": "DebtRecord",
+      "description": "Customer receivable or supplier payable credit ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid."
+        },
+        "personName": {
+          "type": "string",
+          "description": "Customer or supplier full name."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Optional contact phone number."
+        },
+        "debtType": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER_OWES_US",
+            "WE_OWE_SUPPLIER"
+          ],
+          "description": "Direction of the credit balance."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total debt principal amount."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Cumulative amount paid so far."
+        },
+        "dueDateMillis": {
+          "type": "integer",
+          "description": "Target repayment date in UTC epoch milliseconds (0 if unset)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional invoice or item notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "personName",
+        "debtType",
+        "totalAmount",
+        "paidAmount",
+        "dueDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Store operating expense record for net profit tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short expense title or description."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "RENT",
+            "UTILITIES",
+            "SALARIES",
+            "SUPPLIES",
+            "TRANSPORT",
+            "MAINTENANCE",
+            "OTHER"
+          ],
+          "description": "Expense category."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount (> 0)."
+        },
+        "expenseDateMillis": {
+          "type": "integer",
+          "description": "Expense date in UTC epoch milliseconds (start of day)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional expense receipt or extra notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "amount",
+        "expenseDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/inventory_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/InventoryItem"
+      },
+      "description": "User-isolated supermarket inventory batches with production and expiration tracking."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLog"
+      },
+      "description": "Immutable stocktaking and inventory adjustment history per user."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": {
+        "$ref": "#/entities/DebtRecord"
+      },
+      "description": "User-isolated customer and supplier credit ledger records."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/ExpenseRecord"
+      },
+      "description": "User-isolated store operating expense records for net profit tracking."
+    }
+  }
+}

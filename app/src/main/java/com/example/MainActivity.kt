@@ -1,0 +1,154 @@
+package com.example
+
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.auth.AuthScreen
+import com.example.data.AppLockScope
+import com.example.data.AppSettings
+import com.example.data.AppThemeMode
+import com.example.data.SettingsRepository
+import com.example.data.local.GUEST_USER_ID
+import com.example.ui.MainAppScaffold
+import com.example.ui.screens.AppLockScreen
+import com.example.ui.theme.MarketInventoryTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+
+class MainActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val context = LocalContext.current
+            val settingsRepository = remember(context) { SettingsRepository(context.applicationContext) }
+            val appSettings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(
+                initialValue = AppSettings()
+            )
+            val useDarkTheme = when (appSettings.themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            DisposableEffect(useDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (useDarkTheme) {
+                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (useDarkTheme) {
+                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    }
+                )
+                onDispose {}
+            }
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MarketInventoryTheme(darkTheme = useDarkTheme) {
+                    AppContent(
+                        settingsRepository = settingsRepository,
+                        appSettings = appSettings
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppContent(
+    settingsRepository: SettingsRepository,
+    appSettings: AppSettings
+) {
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var isGuestMode by remember { mutableStateOf(false) }
+    var isStartupUnlocked by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appSettings.appLockEnabled) {
+        if (!appSettings.appLockEnabled) {
+            isStartupUnlocked = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+            if (auth.currentUser != null) {
+                isGuestMode = false
+            }
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    if (appSettings.appLockEnabled &&
+        appSettings.lockScope == AppLockScope.APP_STARTUP &&
+        !isStartupUnlocked
+    ) {
+        AppLockScreen(
+            storeName = appSettings.storeName,
+            pinHash = appSettings.appLockPinHash,
+            biometricEnabled = appSettings.biometricEnabled,
+            onUnlocked = { isStartupUnlocked = true }
+        )
+        return
+    }
+
+    val user = currentUser
+    when {
+        user != null -> {
+            key(user.uid) {
+                MainAppScaffold(
+                    currentUserId = user.uid,
+                    settingsRepository = settingsRepository,
+                    isGuestMode = false,
+                    onLockAppStartup = { isStartupUnlocked = false }
+                )
+            }
+        }
+        isGuestMode -> {
+            key(GUEST_USER_ID) {
+                MainAppScaffold(
+                    currentUserId = GUEST_USER_ID,
+                    settingsRepository = settingsRepository,
+                    isGuestMode = true,
+                    onExitGuest = { isGuestMode = false },
+                    onLockAppStartup = { isStartupUnlocked = false }
+                )
+            }
+        }
+        else -> {
+            AuthScreen(
+                onAuthSuccess = {
+                    isGuestMode = false
+                    currentUser = Firebase.auth.currentUser
+                },
+                onContinueAsGuest = {
+                    isGuestMode = true
+                }
+            )
+        }
+    }
+}

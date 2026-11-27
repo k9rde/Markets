@@ -1,0 +1,6 @@
+{
+  "name": "أسواقي",
+  "description": "برنامج متكامل لجرد وإدارة مخزون الأسواق بتصميم زجاجي مع تتبع تواريخ الإنتاج والانتهاء وتنبيهات الصلاحية والديون.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

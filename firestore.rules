@@ -1,0 +1,363 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads/writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'SWEETS',
+        'DAIRY',
+        'CHEESE',
+        'MEAT',
+        'FROZEN',
+        'SOFT_DRINKS',
+        'NATURAL_DRINKS',
+        'HOUSEHOLD_ITEMS',
+        'HOME_SUPPLIES',
+        'CLEANING',
+        'CANNED',
+        'BAKERY',
+        'PRODUCE',
+        'BEVERAGES',
+        'SNACKS',
+        'OTHER'
+      ];
+    }
+
+    function isValidActionType(actionType) {
+      return actionType in [
+        'CREATE',
+        'UPDATE',
+        'COUNT',
+        'STOCK_IN',
+        'STOCK_OUT',
+        'DISPOSE_EXPIRED',
+        'DELETE'
+      ];
+    }
+
+    function isValidDebtType(debtType) {
+      return debtType in [
+        'CUSTOMER_OWES_US',
+        'WE_OWE_SUPPLIER'
+      ];
+    }
+
+    function isValidExpenseCategory(category) {
+      return category in [
+        'RENT',
+        'UTILITIES',
+        'SALARIES',
+        'SUPPLIES',
+        'TRANSPORT',
+        'MAINTENANCE',
+        'OTHER'
+      ];
+    }
+
+    function isValidInventoryItem(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+             data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000 &&
+             data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000 &&
+             (data.costPrice is int || data.costPrice is float) && data.costPrice >= 0 && data.costPrice <= 10000000 &&
+             (data.sellingPrice is int || data.sellingPrice is float) && data.sellingPrice >= 0 && data.sellingPrice <= 10000000 &&
+             data.productionDateMillis is int && data.productionDateMillis > 0 &&
+             data.expirationDateMillis is int && data.expirationDateMillis >= data.productionDateMillis &&
+             (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 64)) &&
+             (!('batchNumber' in data) || (data.batchNumber is string && data.batchNumber.size() <= 64)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('lastCountedAtMillis' in data) || (data.lastCountedAtMillis is int && data.lastCountedAtMillis >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
+             data.actionType is string && isValidActionType(data.actionType) &&
+             data.previousQty is int && data.previousQty >= 0 && data.previousQty <= 1000000 &&
+             data.newQty is int && data.newQty >= 0 && data.newQty <= 1000000 &&
+             data.difference is int && data.difference >= -1000000 && data.difference <= 1000000 &&
+             (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 64)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDebtRecord(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 120 &&
+             data.debtType is string && isValidDebtType(data.debtType) &&
+             (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+             (data.paidAmount is int || data.paidAmount is float) && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount &&
+             data.dueDateMillis is int && data.dueDateMillis >= 0 &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 30)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExpenseRecord(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && isValidExpenseCategory(data.category) &&
+             (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000 &&
+             data.expenseDateMillis is int && data.expenseDateMillis > 0 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- USER INVENTORY ITEMS ---
+    match /users/{userId}/inventory_items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'name',
+                         'category',
+                         'unit',
+                         'quantity',
+                         'minStock',
+                         'costPrice',
+                         'sellingPrice',
+                         'productionDateMillis',
+                         'expirationDateMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'name',
+                         'barcode',
+                         'category',
+                         'unit',
+                         'quantity',
+                         'minStock',
+                         'costPrice',
+                         'sellingPrice',
+                         'productionDateMillis',
+                         'expirationDateMillis',
+                         'batchNumber',
+                         'supplierName',
+                         'notes',
+                         'lastCountedAtMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidInventoryItem(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidInventoryItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'quantity',
+                           'lastCountedAtMillis',
+                           'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'quantity',
+                           'notes',
+                           'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name',
+                           'barcode',
+                           'category',
+                           'unit',
+                           'quantity',
+                           'minStock',
+                           'costPrice',
+                           'sellingPrice',
+                           'productionDateMillis',
+                           'expirationDateMillis',
+                           'batchNumber',
+                           'supplierName',
+                           'notes',
+                           'lastCountedAtMillis',
+                           'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    // --- USER INVENTORY AUDIT LOGS (IMMUTABLE) ---
+    match /users/{userId}/audit_logs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'itemId',
+                         'itemName',
+                         'actionType',
+                         'previousQty',
+                         'newQty',
+                         'difference',
+                         'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'itemId',
+                         'itemName',
+                         'barcode',
+                         'actionType',
+                         'previousQty',
+                         'newQty',
+                         'difference',
+                         'note',
+                         'createdAt'
+                       ]) &&
+                       isValidAuditLog(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // --- USER DEBTS LEDGER ---
+    match /users/{userId}/debts/{debtId} {
+      allow get: if isOwner(userId) && isValidId(debtId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(debtId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'personName',
+                         'debtType',
+                         'totalAmount',
+                         'paidAmount',
+                         'dueDateMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'personName',
+                         'phoneNumber',
+                         'debtType',
+                         'totalAmount',
+                         'paidAmount',
+                         'dueDateMillis',
+                         'notes',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidDebtRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(debtId) &&
+                       isValidDebtRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Record payment
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'paidAmount',
+                           'updatedAt'
+                         ]) ||
+                         // Action 2: Full debt record edit
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'personName',
+                           'phoneNumber',
+                           'debtType',
+                           'totalAmount',
+                           'paidAmount',
+                           'dueDateMillis',
+                           'notes',
+                           'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(debtId);
+    }
+
+    // --- USER OPERATING EXPENSES ---
+    match /users/{userId}/expenses/{expenseId} {
+      allow get: if isOwner(userId) && isValidId(expenseId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(expenseId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'title',
+                         'category',
+                         'amount',
+                         'expenseDateMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'title',
+                         'category',
+                         'amount',
+                         'expenseDateMillis',
+                         'notes',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidExpenseRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(expenseId) &&
+                       isValidExpenseRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title',
+                         'category',
+                         'amount',
+                         'expenseDateMillis',
+                         'notes',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(expenseId);
+    }
+  }
+}
