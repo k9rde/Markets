@@ -2,6 +2,8 @@ name: Build & Publish Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -24,46 +26,65 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Determine whether to publish release
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
+            echo "TAG=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
+            echo "TITLE=${{ inputs.release_name }}" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
+            echo "TAG=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "TITLE=أسواقي — Markets ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            if gh release view v1.0.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              echo "SHOULD_RUN=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
+              echo "TAG=v1.0.0" >> "$GITHUB_OUTPUT"
+              echo "TITLE=أسواقي — Markets v1.0.0" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Checkout repository
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Decode debug keystore
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
       - name: Set up Gradle
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Determine release tag
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "TAG=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
-            echo "TITLE=${{ inputs.release_name }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "TAG=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "TITLE=أسواقي — Markets ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Build Android APK
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: gradle assembleDebug
 
       - name: Prepare APK for Release
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           mkdir -p release-assets
           cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
 
       - name: Create GitHub Release
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.TAG }}
