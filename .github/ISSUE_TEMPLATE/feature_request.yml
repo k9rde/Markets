@@ -1,0 +1,12 @@
+name: اقتراح ميزة جديدة
+description: اقترح تحسيناً أو ميزة جديدة لتطبيق أسواقي
+title: "[اقتراح]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ما هي الميزة المقترحة؟
+      description: اشرح الفكرة وكيف تساعد أصحاب الأسواق والمحلات.
+    validations:
+      required: true

@@ -6,9 +6,9 @@
 
 ---
 
-![الإصدار](https://img.shields.io/badge/VERSION-V1.0.0-0EA5E9?style=for-the-badge)
-![المنصة](https://img.shields.io/badge/PLATFORM-ANDROID-10B981?style=for-the-badge)
-![التصميم](https://img.shields.io/badge/UI-LIQUID%20GLASS-6366F1?style=for-the-badge)
+[![الإصدار](https://img.shields.io/badge/RELEASE-V1.0.0-0EA5E9?style=for-the-badge)](https://github.com/k9rde/Markets/releases)
+[![الرخصة](https://img.shields.io/badge/LICENSE-MIT-10B981?style=for-the-badge)](LICENSE)
+![المنصة](https://img.shields.io/badge/PLATFORM-ANDROID-6366F1?style=for-the-badge)
 ![التقنية](https://img.shields.io/badge/KOTLIN-COMPOSE-F97316?style=for-the-badge)
 
 </div>
@@ -99,5 +99,31 @@
 | **التخزين المحلي** | Room Database • DataStore Preferences |
 | **الماسح والأمان** | CameraX • ML Kit Barcode • AndroidX Biometric |
 | **الشبكة والأسعار** | OkHttp |
+
+---
+
+## التحميل والإصدارات
+
+يمكنك تحميل أحدث نسخة APK جاهزة للتثبيت مباشرة من قسم الإصدارات:
+
+- **[الانتقال إلى صفحة الإصدارات (Releases)](https://github.com/k9rde/Markets/releases)**
+- يتم بناء ملف الـ APK وإرفاقه تلقائياً مع كل إصدار جديد عبر GitHub Actions.
+- متطلبات التشغيل: نظام أندرويد 7.0 (API 24) أو أحدث.
+
+---
+
+## ملفات المستودع والتوثيق
+
+- [سجل التحديثات](CHANGELOG.md)
+- [دليل المساهمة](CONTRIBUTING.md)
+- [سياسة الأمان](SECURITY.md)
+- [الرخصة (MIT)](LICENSE)
+
+---
+
+## للتواصل مع المطور
+
+- **واتساب:** [`+9647746088000`](https://wa.me/9647746088000)
+- **إنستغرام:** [`@k9rde`](https://www.instagram.com/k9rde)
 
 </div>

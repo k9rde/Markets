@@ -1,0 +1,25 @@
+name: الإبلاغ عن خطأ
+description: أبلغ عن مشكلة واجهتها أثناء استخدام تطبيق أسواقي
+title: "[خطأ]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: وصف المشكلة
+      description: اشرح ما حدث بالتفصيل وما الذي كنت تتوقع حدوثه.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: خطوات إعادة المشكلة
+      placeholder: |
+        1. افتح شاشة...
+        2. اضغط على...
+        3. تظهر المشكلة...
+  - type: input
+    id: device
+    attributes:
+      label: نوع الجهاز وإصدار أندرويد
+      placeholder: "مثال: Galaxy S24 - Android 15"
