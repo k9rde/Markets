@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -368,6 +369,9 @@ private fun CameraBarcodePreview(
     val previewView = remember { PreviewView(context) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val handled = remember { AtomicBoolean(false) }
+    val currentOnCameraBound by rememberUpdatedState(onCameraBound)
+    val currentOnCameraError by rememberUpdatedState(onCameraError)
+    val currentOnDetected by rememberUpdatedState(onDetected)
 
     val barcodeScanner = remember {
         val options = BarcodeScannerOptions.Builder()
@@ -377,13 +381,16 @@ private fun CameraBarcodePreview(
     }
 
     DisposableEffect(lifecycleOwner) {
+        val isDisposed = AtomicBoolean(false)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var cameraProvider: ProcessCameraProvider? = null
 
         cameraProviderFuture.addListener(
             {
+                if (isDisposed.get()) return@addListener
                 try {
                     val provider = cameraProviderFuture.get()
+                    if (isDisposed.get()) return@addListener
                     cameraProvider = provider
 
                     val preview = Preview.Builder().build().also {
@@ -396,23 +403,28 @@ private fun CameraBarcodePreview(
 
                     imageAnalysis.setAnalyzer(analysisExecutor) { imageProxy ->
                         val mediaImage = imageProxy.image
-                        if (mediaImage != null && !handled.get()) {
-                            val inputImage = InputImage.fromMediaImage(
-                                mediaImage,
-                                imageProxy.imageInfo.rotationDegrees
-                            )
-                            barcodeScanner.process(inputImage)
-                                .addOnSuccessListener { barcodes ->
-                                    val firstCode = barcodes.firstNotNullOfOrNull {
-                                        it.rawValue?.trim()?.takeIf { value -> value.isNotEmpty() }
+                        if (mediaImage != null && !handled.get() && !isDisposed.get()) {
+                            try {
+                                val inputImage = InputImage.fromMediaImage(
+                                    mediaImage,
+                                    imageProxy.imageInfo.rotationDegrees
+                                )
+                                barcodeScanner.process(inputImage)
+                                    .addOnSuccessListener { barcodes ->
+                                        if (isDisposed.get()) return@addOnSuccessListener
+                                        val firstCode = barcodes.firstNotNullOfOrNull {
+                                            it.rawValue?.trim()?.takeIf { value -> value.isNotEmpty() }
+                                        }
+                                        if (firstCode != null && handled.compareAndSet(false, true)) {
+                                            currentOnDetected(firstCode)
+                                        }
                                     }
-                                    if (firstCode != null && handled.compareAndSet(false, true)) {
-                                        onDetected(firstCode)
+                                    .addOnCompleteListener {
+                                        imageProxy.close()
                                     }
-                                }
-                                .addOnCompleteListener {
-                                    imageProxy.close()
-                                }
+                            } catch (_: Exception) {
+                                imageProxy.close()
+                            }
                         } else {
                             imageProxy.close()
                         }
@@ -425,18 +437,21 @@ private fun CameraBarcodePreview(
                         preview,
                         imageAnalysis
                     )
-                    onCameraBound(camera)
+                    currentOnCameraBound(camera)
                 } catch (e: Exception) {
-                    onCameraError("تعذر تشغيل كاميرا الجهاز (${e.localizedMessage ?: "خطأ غير معروف"})")
+                    if (!isDisposed.get()) {
+                        currentOnCameraError("تعذر تشغيل كاميرا الجهاز (${e.localizedMessage ?: "خطأ غير معروف"})")
+                    }
                 }
             },
             ContextCompat.getMainExecutor(context)
         )
 
         onDispose {
+            isDisposed.set(true)
             runCatching { cameraProvider?.unbindAll() }
             runCatching { barcodeScanner.close() }
-            analysisExecutor.shutdown()
+            runCatching { analysisExecutor.shutdown() }
         }
     }
 

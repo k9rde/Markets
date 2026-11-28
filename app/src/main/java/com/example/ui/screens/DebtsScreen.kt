@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -103,7 +104,8 @@ fun DebtsScreen(
     onAddDebt: () -> Unit,
     onEditDebt: (DebtRecord) -> Unit,
     onRecordPayment: (DebtRecord, Double) -> Unit,
-    onDeleteDebt: (DebtRecord) -> Unit
+    onDeleteDebt: (DebtRecord) -> Unit,
+    onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val alertColors = LocalAlertColors.current
@@ -327,10 +329,19 @@ fun DebtsScreen(
                                 onEdit = { onEditDebt(debt) },
                                 onDelete = { onDeleteDebt(debt) },
                                 onCall = { phone ->
-                                    val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    val cleanPhone = phone.filter { it.isDigit() || it == '+' }
+                                    if (cleanPhone.isEmpty()) {
+                                        onShowMessage("رقم الهاتف غير صالح")
+                                    } else {
+                                        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanPhone")).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        try {
+                                            context.startActivity(dialIntent)
+                                        } catch (_: ActivityNotFoundException) {
+                                            onShowMessage("لا يوجد تطبيق اتصال متاح على هذا الجهاز")
+                                        }
                                     }
-                                    context.startActivity(dialIntent)
                                 },
                                 onWhatsAppRemind = {
                                     ReportExporter.openWhatsAppDebtReminder(

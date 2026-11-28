@@ -14,7 +14,7 @@ import com.example.ui.screens.formatNumber
 
 object ReportExporter {
 
-    fun shareTextReport(context: Context, title: String, content: String) {
+    fun shareTextReport(context: Context, title: String, content: String): Boolean {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, title)
@@ -22,7 +22,12 @@ object ReportExporter {
         }
         val chooser = Intent.createChooser(intent, "مشاركة التقرير عبر")
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
+        return try {
+            context.startActivity(chooser)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
     }
 
     fun buildInventoryReport(

@@ -85,8 +85,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.auth.isFirebaseAvailable
+import com.example.auth.safeFirebaseAuth
 import com.example.auth.signOut
 import com.example.data.AppLockScope
+import com.example.data.AppUpdateService
+import com.example.data.AppUpdateUiState
 import com.example.data.InventoryRepository
 import com.example.data.SettingsRepository
 import com.example.data.local.GuestInventoryDatabase
@@ -101,6 +105,7 @@ import com.example.ui.screens.AddEditExpenseSheet
 import com.example.ui.screens.AddEditProductSheet
 import com.example.ui.screens.AlertsScreen
 import com.example.ui.screens.AppLockScreen
+import com.example.ui.screens.AppUpdateDialog
 import com.example.ui.screens.BarcodeScannerDialog
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DebtsScreen
@@ -110,8 +115,6 @@ import com.example.ui.screens.LiquidGlassAmbientBackground
 import com.example.ui.screens.LiquidGlassPanel
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StocktakeScreen
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
@@ -126,7 +129,9 @@ fun MainAppScaffold(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     val viewModel: InventoryViewModel = viewModel(
         key = "${currentUserId}_$isGuestMode",
@@ -135,7 +140,7 @@ fun MainAppScaffold(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val dataSource = if (isGuestMode) {
+                val dataSource = if (isGuestMode || !isFirebaseAvailable(app)) {
                     LocalInventoryRepository(GuestInventoryDatabase.getInstance(app))
                 } else {
                     val databaseId = app.getString(R.string.firestore_database_id)
@@ -175,6 +180,8 @@ fun MainAppScaffold(
     val stocktakeDrafts by viewModel.stocktakeDrafts.collectAsStateWithLifecycle()
     val isMutating by viewModel.isMutating.collectAsStateWithLifecycle()
     val isSyncingFx by viewModel.isSyncingFx.collectAsStateWithLifecycle()
+    val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddEditProductSheet by remember { mutableStateOf(false) }
@@ -214,6 +221,8 @@ fun MainAppScaffold(
     }
 
     LaunchedEffect(viewModel) {
+        AppUpdateService.clearCachedUpdates(context)
+        viewModel.checkForAppUpdate(silent = true)
         viewModel.messages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
@@ -244,7 +253,7 @@ fun MainAppScaffold(
         viewModel.selectTab(MainTab.DASHBOARD)
     }
 
-    val currentUser = if (isGuestMode) null else Firebase.auth.currentUser
+    val currentUser = if (isGuestMode) null else safeFirebaseAuth(context)?.currentUser
     val userName = if (isGuestMode) "ضيف الأسواق" else (currentUser?.displayName ?: currentUser?.email ?: "مدير الأسواق")
     val userPhoto = if (isGuestMode) null else currentUser?.photoUrl?.toString()
 
@@ -335,17 +344,33 @@ fun MainAppScaffold(
                                 )
 
                                 if (!showSettingsScreen) {
+                                    val hasAppUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+                                        appUpdateState is AppUpdateUiState.ReadyToInstall
                                     IconButton(
                                         onClick = { showSettingsScreen = true },
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .testTag("open_settings_button")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Settings,
-                                            contentDescription = "الإعدادات",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
+                                        if (hasAppUpdate) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge(containerColor = MaterialTheme.colorScheme.error)
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Settings,
+                                                    contentDescription = "الإعدادات — يتوفر تحديث",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.Settings,
+                                                contentDescription = "الإعدادات",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                     }
                                 } else {
                                     Box(modifier = Modifier.size(40.dp))
@@ -543,12 +568,18 @@ fun MainAppScaffold(
                                 onToggleBiometric = viewModel::updateBiometricEnabled,
                                 onSelectLockScope = viewModel::updateLockScope,
                                 onLoadStarterPack = viewModel::loadStarterSamplePack,
+                                appUpdateState = appUpdateState,
+                                onCheckForAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                                onOpenWhatsNewDialog = viewModel::openWhatsNewDialog,
+                                onShowMessage = { msg ->
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                },
                                 onSignOut = {
                                     showSettingsScreen = false
                                     if (isGuestMode) {
                                         onExitGuest()
                                     } else {
-                                        signOut(credentialManager = credentialManager, scope = scope)
+                                        signOut(credentialManager = credentialManager, scope = scope, context = context)
                                     }
                                 }
                             )
@@ -594,7 +625,7 @@ fun MainAppScaffold(
                                         if (isGuestMode) {
                                             onExitGuest()
                                         } else {
-                                            signOut(credentialManager = credentialManager, scope = scope)
+                                            signOut(credentialManager = credentialManager, scope = scope, context = context)
                                         }
                                     },
                                     onOpenSettings = { showSettingsScreen = true },
@@ -697,6 +728,7 @@ fun MainAppScaffold(
                                     logsState = logsState,
                                     drafts = stocktakeDrafts,
                                     isSaving = isMutating,
+                                    currencySymbol = settings.currencySymbol,
                                     onUpdateDraft = viewModel::updateStocktakeDraft,
                                     onMarkAllVisibleMatched = viewModel::markAllVisibleMatched,
                                     onClearDrafts = viewModel::clearStocktakeDrafts,
@@ -759,7 +791,10 @@ fun MainAppScaffold(
                                     onRecordPayment = { debt, newPaid ->
                                         viewModel.recordDebtPayment(debt, newPaid)
                                     },
-                                    onDeleteDebt = viewModel::deleteDebt
+                                    onDeleteDebt = viewModel::deleteDebt,
+                                    onShowMessage = { msg ->
+                                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                                    }
                                 )
                             }
                         }
@@ -845,6 +880,19 @@ fun MainAppScaffold(
                     editingExpense = null
                 }
             }
+        )
+    }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(
+            state = appUpdateState,
+            onDismiss = viewModel::dismissUpdateDialog,
+            onCheckAgain = { viewModel.checkForAppUpdate(silent = false) },
+            onStartDownload = { release ->
+                viewModel.startDirectApkDownload(context, release)
+            },
+            onCancelDownload = viewModel::cancelApkDownload,
+            onAutoInstallHandled = viewModel::markAutoInstallPromptConsumed
         )
     }
 }

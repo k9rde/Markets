@@ -67,6 +67,7 @@ fun StocktakeScreen(
     logsState: UiState<List<AuditLog>>,
     drafts: Map<String, Long>,
     isSaving: Boolean,
+    currencySymbol: String = "د.ع",
     onUpdateDraft: (String, Long) -> Unit,
     onMarkAllVisibleMatched: (List<InventoryItem>) -> Unit,
     onClearDrafts: () -> Unit,
@@ -295,7 +296,7 @@ fun StocktakeScreen(
                                 )
                                 val varianceSign = if (totalVarianceUnits > 0) "+" else ""
                                 Text(
-                                    text = "صافي الفرق: $varianceSign$totalVarianceUnits (${formatNumber(totalVarianceValue)})",
+                                    text = "صافي الفرق: $varianceSign$totalVarianceUnits (${formatNumber(totalVarianceValue)} $currencySymbol)",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = when {
                                         totalVarianceUnits < 0 -> LocalAlertColors.current.finalWarning1WeekContent

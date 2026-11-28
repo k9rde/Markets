@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -95,9 +96,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.auth.isCloudSignInConfigured
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
+import com.example.data.AppUpdateService
+import com.example.data.AppUpdateUiState
 import com.example.data.SettingsRepository
 import com.example.model.DebtRecord
 import com.example.model.ExpenseRecord
@@ -134,11 +138,16 @@ fun SettingsScreen(
     onToggleBiometric: (Boolean) -> Unit,
     onSelectLockScope: (AppLockScope) -> Unit,
     onLoadStarterPack: () -> Unit,
+    appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onCheckForAppUpdate: () -> Unit = {},
+    onOpenWhatsNewDialog: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
     onSignOut: () -> Unit
 ) {
     BackHandler(enabled = true) { onBack() }
 
     val context = LocalContext.current
+    val cloudConfigured = remember(context) { isCloudSignInConfigured(context) }
     val isDark = isAppInDarkSurface()
     val biometricSupported = remember(context) { isBiometricHardwareReady(context) }
     var showEditNameDialog by remember { mutableStateOf(false) }
@@ -393,15 +402,15 @@ fun SettingsScreen(
                         }
 
                         val statusColor = if (updatedToday) accentEmerald else accentAmber
+                        val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.US) }
+                        val dateFormatter = remember { SimpleDateFormat("MM/dd", Locale.US) }
                         val statusText = when {
                             updatedToday -> {
-                                val timeStr = SimpleDateFormat("HH:mm", Locale.US)
-                                    .format(Date(settings.iraqiUsdRateUpdatedAtMillis))
+                                val timeStr = timeFormatter.format(Date(settings.iraqiUsdRateUpdatedAtMillis))
                                 "محدّث اليوم $timeStr"
                             }
                             settings.iraqiUsdRateUpdatedAtMillis > 0L -> {
-                                val lastDateStr = SimpleDateFormat("MM/dd", Locale.US)
-                                    .format(Date(settings.iraqiUsdRateUpdatedAtMillis))
+                                val lastDateStr = dateFormatter.format(Date(settings.iraqiUsdRateUpdatedAtMillis))
                                 "آخر تحديث $lastDateStr"
                             }
                             else -> "اضبط سعر اليوم"
@@ -696,8 +705,9 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = converterAmountText,
                                 onValueChange = { raw ->
-                                    val filtered = raw.filter { it.isDigit() || it == '.' }.take(12)
-                                    converterAmountText = filtered
+                                    if (raw.matches(Regex("^\\d*\\.?\\d{0,2}$")) && raw.length <= 12) {
+                                        converterAmountText = raw
+                                    }
                                 },
                                 label = { Text(if (convertUsdToIqd) "المبلغ ($)" else "المبلغ (د.ع)") },
                                 singleLine = true,
@@ -848,7 +858,9 @@ fun SettingsScreen(
                                 earlyDays = settings.earlyWarningDays,
                                 finalDays = settings.finalWarningDays
                             )
-                            ReportExporter.shareTextReport(context, "تقرير الجرد الكامل", text)
+                            if (!ReportExporter.shareTextReport(context, "تقرير الجرد الكامل", text)) {
+                                onShowMessage("لا يوجد تطبيق متاح لمشاركة التقرير")
+                            }
                         },
                         modifier = Modifier.testTag("export_inventory_report")
                     )
@@ -869,7 +881,9 @@ fun SettingsScreen(
                                 earlyDays = settings.earlyWarningDays,
                                 finalDays = settings.finalWarningDays
                             )
-                            ReportExporter.shareTextReport(context, "تقرير تنبيهات الصلاحية", text)
+                            if (!ReportExporter.shareTextReport(context, "تقرير تنبيهات الصلاحية", text)) {
+                                onShowMessage("لا يوجد تطبيق متاح لمشاركة التقرير")
+                            }
                         },
                         modifier = Modifier.testTag("export_expiry_report")
                     )
@@ -889,7 +903,9 @@ fun SettingsScreen(
                                 currency = settings.currencySymbol,
                                 debts = debts
                             )
-                            ReportExporter.shareTextReport(context, "كشف الديون", text)
+                            if (!ReportExporter.shareTextReport(context, "كشف الديون", text)) {
+                                onShowMessage("لا يوجد تطبيق متاح لمشاركة التقرير")
+                            }
                         },
                         modifier = Modifier.testTag("export_debts_report")
                     )
@@ -913,7 +929,9 @@ fun SettingsScreen(
                                 netProfit = netProfit,
                                 expenses = expenses
                             )
-                            ReportExporter.shareTextReport(context, "تقرير المصروفات والأرباح", text)
+                            if (!ReportExporter.shareTextReport(context, "تقرير المصروفات والأرباح", text)) {
+                                onShowMessage("لا يوجد تطبيق متاح لمشاركة التقرير")
+                            }
                         },
                         modifier = Modifier.testTag("export_expenses_report")
                     )
@@ -1074,23 +1092,75 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Account Action Group
-        item(key = "settings_group_account") {
-            SettingsGroupHeader("الحساب")
+        // 5. App Updates & What's New Group
+        item(key = "settings_group_updates") {
+            val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+                appUpdateState is AppUpdateUiState.ReadyToInstall
+            val updateSubtitle = when (appUpdateState) {
+                is AppUpdateUiState.Checking -> "جاري التحقق من وجود تحديثات..."
+                is AppUpdateUiState.UpdateAvailable -> "يتوفر الإصدار الجديد v${appUpdateState.release.versionName} للتنزيل المباشر"
+                is AppUpdateUiState.Downloading -> "جاري التنزيل ${appUpdateState.progressPercent}%..."
+                is AppUpdateUiState.ReadyToInstall -> "تم التنزيل وجاهز للتثبيت الآن"
+                is AppUpdateUiState.UpToDate -> "الإصدار الحالي v${appUpdateState.currentVersion} محدّث"
+                else -> "الإصدار المثبت v${AppUpdateService.currentAppVersionName} • فحص وتحديث مباشر"
+            }
+            val updateTrailing = when (appUpdateState) {
+                is AppUpdateUiState.UpdateAvailable -> "تحديث v${appUpdateState.release.versionName}"
+                is AppUpdateUiState.ReadyToInstall -> "تثبيت"
+                is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
+                else -> "فحص الآن"
+            }
+            SettingsGroupHeader("التحديثات وما الجديد")
             LiquidGlassPanel(
                 cornerRadius = 22.dp,
-                tintColor = MaterialTheme.colorScheme.error,
+                tintColor = if (hasNewUpdate) accentBlue else null,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                SettingsActionRow(
-                    icon = Icons.AutoMirrored.Filled.Logout,
-                    iconColor = MaterialTheme.colorScheme.error,
-                    title = if (isGuestMode) "تسجيل الدخول عبر Google" else "تسجيل الخروج",
-                    subtitle = if (isGuestMode) "الانتقال لمزامنة بياناتك على السحابة" else "الخروج من الحساب الحالي ($userName)",
-                    trailingText = "",
-                    onClick = { showSignOutDialog = true },
-                    modifier = Modifier.testTag("settings_sign_out_button")
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsActionRow(
+                        icon = Icons.Filled.SystemUpdate,
+                        iconColor = if (hasNewUpdate) accentEmerald else accentBlue,
+                        title = if (hasNewUpdate) "تحديث التطبيق متوفر الآن" else "التحديث المباشر من داخل التطبيق",
+                        subtitle = updateSubtitle,
+                        trailingText = updateTrailing,
+                        onClick = onCheckForAppUpdate,
+                        modifier = Modifier.testTag("settings_check_update_button")
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        icon = Icons.Filled.AutoAwesome,
+                        iconColor = accentPurple,
+                        title = "ما تم إضافته أو تحديثه",
+                        subtitle = "عرض سجل التحسينات والمميزات الجديدة",
+                        trailingText = "v${AppUpdateService.currentAppVersionName}",
+                        onClick = onOpenWhatsNewDialog,
+                        modifier = Modifier.testTag("settings_whats_new_button")
+                    )
+                }
+            }
+        }
+
+        // 6. Account Action Group
+        if (!isGuestMode || cloudConfigured) {
+            item(key = "settings_group_account") {
+                SettingsGroupHeader("الحساب")
+                LiquidGlassPanel(
+                    cornerRadius = 22.dp,
+                    tintColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SettingsActionRow(
+                        icon = Icons.AutoMirrored.Filled.Logout,
+                        iconColor = MaterialTheme.colorScheme.error,
+                        title = if (isGuestMode) "تسجيل الدخول عبر Google" else "تسجيل الخروج",
+                        subtitle = if (isGuestMode) "الانتقال لمزامنة بياناتك على السحابة" else "الخروج من الحساب الحالي ($userName)",
+                        trailingText = "",
+                        onClick = { showSignOutDialog = true },
+                        modifier = Modifier.testTag("settings_sign_out_button")
+                    )
+                }
             }
         }
 

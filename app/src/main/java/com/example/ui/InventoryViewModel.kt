@@ -1,11 +1,15 @@
 package com.example.ui
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
+import com.example.data.AppUpdateRelease
+import com.example.data.AppUpdateService
+import com.example.data.AppUpdateUiState
 import com.example.data.InventoryDataSource
 import com.example.data.IraqiFxService
 import com.example.data.SettingsRepository
@@ -21,6 +25,7 @@ import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -134,7 +139,8 @@ class InventoryViewModel(
     private val repository: InventoryDataSource,
     private val settingsRepository: SettingsRepository,
     private val currentUserId: String,
-    private val fxService: IraqiFxService = IraqiFxService()
+    private val fxService: IraqiFxService = IraqiFxService(),
+    private val appUpdateService: AppUpdateService = AppUpdateService()
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
@@ -297,10 +303,20 @@ class InventoryViewModel(
     private val _isSyncingFx = MutableStateFlow(false)
     val isSyncingFx: StateFlow<Boolean> = _isSyncingFx.asStateFlow()
 
+    private val _appUpdateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
+    val appUpdateState: StateFlow<AppUpdateUiState> = _appUpdateState.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     private var lastAutoSyncMillis: Long = 0L
+    private var updateCheckJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var lastFetchedRelease: AppUpdateRelease? = null
+    private var hasAutoCheckedUpdates: Boolean = false
 
     init {
         syncIraqiUsdRateFromSite(silent = true)
@@ -534,17 +550,20 @@ class InventoryViewModel(
     fun saveProduct(existing: InventoryItem?, draft: InventoryItem, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = if (existing == null) {
-                repository.addItem(draft)
-            } else {
-                repository.updateItemDetails(existing, draft)
-            }
-            _isMutating.value = false
-            result.onSuccess {
-                _messages.send(if (existing == null) "تمت إضافة الصنف للمخزون" else "تم تحديث بيانات الصنف")
-                onSuccess()
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حفظ الصنف")
+            try {
+                val result = if (existing == null) {
+                    repository.addItem(draft)
+                } else {
+                    repository.updateItemDetails(existing, draft)
+                }
+                result.onSuccess {
+                    _messages.send(if (existing == null) "تمت إضافة الصنف للمخزون" else "تم تحديث بيانات الصنف")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حفظ الصنف")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -557,18 +576,21 @@ class InventoryViewModel(
     ) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.adjustStockQuantity(item, newQty.coerceIn(0L, 1_000_000L), actionType, note)
-            _isMutating.value = false
-            result.onSuccess {
-                val msg = when (actionType) {
-                    StockActionType.DISPOSE_EXPIRED -> "تم سحب وإتلاف كمية «${item.name}» وتسجيل الحركة"
-                    StockActionType.STOCK_IN -> "تم توريد كمية جديدة لـ «${item.name}»"
-                    StockActionType.STOCK_OUT -> "تم صرف كمية من «${item.name}»"
-                    else -> "تم تحديث كمية «${item.name}»"
+            try {
+                val result = repository.adjustStockQuantity(item, newQty.coerceIn(0L, 1_000_000L), actionType, note)
+                result.onSuccess {
+                    val msg = when (actionType) {
+                        StockActionType.DISPOSE_EXPIRED -> "تم سحب وإتلاف كمية «${item.name}» وتسجيل الحركة"
+                        StockActionType.STOCK_IN -> "تم توريد كمية جديدة لـ «${item.name}»"
+                        StockActionType.STOCK_OUT -> "تم صرف كمية من «${item.name}»"
+                        else -> "تم تحديث كمية «${item.name}»"
+                    }
+                    _messages.send(msg)
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر تحديث المخزون")
                 }
-                _messages.send(msg)
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر تحديث المخزون")
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -576,13 +598,16 @@ class InventoryViewModel(
     fun deleteProduct(item: InventoryItem) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.deleteItem(item)
-            _isMutating.value = false
-            result.onSuccess {
-                _stocktakeDrafts.value = _stocktakeDrafts.value - item.id
-                _messages.send("تم حذف «${item.name}» من المخزون")
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حذف الصنف")
+            try {
+                val result = repository.deleteItem(item)
+                result.onSuccess {
+                    _stocktakeDrafts.value = _stocktakeDrafts.value - item.id
+                    _messages.send("تم حذف «${item.name}» من المخزون")
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حذف الصنف")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -600,13 +625,16 @@ class InventoryViewModel(
         }
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.commitBatchStockCount(toCommit, sessionNote)
-            _isMutating.value = false
-            result.onSuccess { count ->
-                _stocktakeDrafts.value = emptyMap()
-                _messages.send("تم اعتماد جرد $count صنف وتسجيل الفروقات بنجاح")
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حفظ جلسة الجرد")
+            try {
+                val result = repository.commitBatchStockCount(toCommit, sessionNote)
+                result.onSuccess { count ->
+                    _stocktakeDrafts.value = emptyMap()
+                    _messages.send("تم اعتماد جرد $count صنف وتسجيل الفروقات بنجاح")
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حفظ جلسة الجرد")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -614,17 +642,20 @@ class InventoryViewModel(
     fun saveDebt(existing: DebtRecord?, draft: DebtRecord, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = if (existing == null) {
-                repository.addDebt(draft)
-            } else {
-                repository.updateDebt(existing, draft)
-            }
-            _isMutating.value = false
-            result.onSuccess {
-                _messages.send(if (existing == null) "تم تسجيل الدين بنجاح" else "تم تحديث بيانات الدين")
-                onSuccess()
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حفظ سجل الدين")
+            try {
+                val result = if (existing == null) {
+                    repository.addDebt(draft)
+                } else {
+                    repository.updateDebt(existing, draft)
+                }
+                result.onSuccess {
+                    _messages.send(if (existing == null) "تم تسجيل الدين بنجاح" else "تم تحديث بيانات الدين")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حفظ سجل الدين")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -632,18 +663,21 @@ class InventoryViewModel(
     fun recordDebtPayment(debt: DebtRecord, newPaidAmount: Double, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.recordDebtPayment(debt, newPaidAmount.coerceIn(0.0, debt.totalAmount))
-            _isMutating.value = false
-            result.onSuccess {
-                val msg = if (newPaidAmount >= debt.totalAmount - 0.001) {
-                    "تم تسديد دين «${debt.personName}» بالكامل ✓"
-                } else {
-                    "تم تسجيل دفعة جديدة لـ «${debt.personName}»"
+            try {
+                val result = repository.recordDebtPayment(debt, newPaidAmount.coerceIn(0.0, debt.totalAmount))
+                result.onSuccess {
+                    val msg = if (newPaidAmount >= debt.totalAmount - 0.001) {
+                        "تم تسديد دين «${debt.personName}» بالكامل ✓"
+                    } else {
+                        "تم تسجيل دفعة جديدة لـ «${debt.personName}»"
+                    }
+                    _messages.send(msg)
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر تسجيل الدفعة")
                 }
-                _messages.send(msg)
-                onSuccess()
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر تسجيل الدفعة")
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -651,12 +685,15 @@ class InventoryViewModel(
     fun deleteDebt(debt: DebtRecord) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.deleteDebt(debt)
-            _isMutating.value = false
-            result.onSuccess {
-                _messages.send("تم حذف سجل الدين لـ «${debt.personName}»")
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حذف سجل الدين")
+            try {
+                val result = repository.deleteDebt(debt)
+                result.onSuccess {
+                    _messages.send("تم حذف سجل الدين لـ «${debt.personName}»")
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حذف سجل الدين")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -664,17 +701,20 @@ class InventoryViewModel(
     fun saveExpense(existing: ExpenseRecord?, draft: ExpenseRecord, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = if (existing == null) {
-                repository.addExpense(draft)
-            } else {
-                repository.updateExpense(existing, draft)
-            }
-            _isMutating.value = false
-            result.onSuccess {
-                _messages.send(if (existing == null) "تم تسجيل المصروف بنجاح" else "تم تحديث بيانات المصروف")
-                onSuccess()
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حفظ المصروف")
+            try {
+                val result = if (existing == null) {
+                    repository.addExpense(draft)
+                } else {
+                    repository.updateExpense(existing, draft)
+                }
+                result.onSuccess {
+                    _messages.send(if (existing == null) "تم تسجيل المصروف بنجاح" else "تم تحديث بيانات المصروف")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حفظ المصروف")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -682,12 +722,15 @@ class InventoryViewModel(
     fun deleteExpense(expense: ExpenseRecord) {
         viewModelScope.launch {
             _isMutating.value = true
-            val result = repository.deleteExpense(expense)
-            _isMutating.value = false
-            result.onSuccess {
-                _messages.send("تم حذف مصروف «${expense.title}»")
-            }.onFailure { err ->
-                _messages.send(err.localizedMessage ?: "تعذر حذف المصروف")
+            try {
+                val result = repository.deleteExpense(expense)
+                result.onSuccess {
+                    _messages.send("تم حذف مصروف «${expense.title}»")
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حذف المصروف")
+                }
+            } finally {
+                _isMutating.value = false
             }
         }
     }
@@ -786,32 +829,35 @@ class InventoryViewModel(
         if (silent && (now - lastAutoSyncMillis) < 15_000L) return
         _isSyncingFx.value = true
         viewModelScope.launch {
-            val result = fxService.fetchLatestIraqiMarketRate()
-            result.onSuccess { quote ->
-                lastAutoSyncMillis = System.currentTimeMillis()
-                settingsRepository.updateIraqiUsdRate(
-                    ratePer100 = quote.sellRatePer100,
-                    source = quote.sourceLabel,
-                    asOf = quote.asOfDate.ifBlank {
-                        SettingsRepository.formatLocalDateKey(System.currentTimeMillis())
+            try {
+                val result = fxService.fetchLatestIraqiMarketRate()
+                result.onSuccess { quote ->
+                    lastAutoSyncMillis = System.currentTimeMillis()
+                    settingsRepository.updateIraqiUsdRate(
+                        ratePer100 = quote.sellRatePer100,
+                        source = quote.sourceLabel,
+                        asOf = quote.asOfDate.ifBlank {
+                            SettingsRepository.formatLocalDateKey(System.currentTimeMillis())
+                        }
+                    )
+                    if (!silent) {
+                        val perOneFormatted = java.text.NumberFormat
+                            .getIntegerInstance(java.util.Locale.US)
+                            .format((quote.sellRatePer100 / 100.0).toLong())
+                        val per100Formatted = java.text.NumberFormat
+                            .getIntegerInstance(java.util.Locale.US)
+                            .format(quote.sellRatePer100.toLong())
+                        _messages.send("تم تحديث سعر الصرف اليومي • 1$ = $perOneFormatted د.ع (100$ = $per100Formatted د.ع)")
                     }
-                )
-                if (!silent) {
-                    val perOneFormatted = java.text.NumberFormat
-                        .getIntegerInstance(java.util.Locale.US)
-                        .format((quote.sellRatePer100 / 100.0).toLong())
-                    val per100Formatted = java.text.NumberFormat
-                        .getIntegerInstance(java.util.Locale.US)
-                        .format(quote.sellRatePer100.toLong())
-                    _messages.send("تم تحديث سعر الصرف اليومي • 1$ = $perOneFormatted د.ع (100$ = $per100Formatted د.ع)")
+                }.onFailure { err ->
+                    Log.w(TAG, "Failed to sync FX rate", err)
+                    if (!silent) {
+                        _messages.send("تعذر جلب سعر الصرف تلقائياً، تأكد من الاتصال أو حدّثه يدوياً")
+                    }
                 }
-            }.onFailure { err ->
-                Log.w(TAG, "Failed to sync FX rate", err)
-                if (!silent) {
-                    _messages.send("تعذر جلب سعر الصرف تلقائياً، تأكد من الاتصال أو حدّثه يدوياً")
-                }
+            } finally {
+                _isSyncingFx.value = false
             }
-            _isSyncingFx.value = false
         }
     }
 
@@ -961,12 +1007,15 @@ class InventoryViewModel(
                 )
             )
             var added = 0
-            starterItems.forEach { item ->
-                if (repository.addItem(item).isSuccess) {
-                    added++
+            try {
+                starterItems.forEach { item ->
+                    if (repository.addItem(item).isSuccess) {
+                        added++
+                    }
                 }
+            } finally {
+                _isMutating.value = false
             }
-            _isMutating.value = false
             _messages.send(
                 if (added > 0) "تمت إضافة $added أصناف نموذجية عبر الأقسام بنجاح"
                 else "تعذر إضافة الأصناف النموذجية"
@@ -1088,6 +1137,122 @@ class InventoryViewModel(
             }
         }
         return result
+    }
+
+    fun checkForAppUpdate(silent: Boolean = false) {
+        if (silent && hasAutoCheckedUpdates) return
+        if (silent) hasAutoCheckedUpdates = true
+        val currentState = _appUpdateState.value
+        if (currentState is AppUpdateUiState.Downloading || currentState is AppUpdateUiState.ReadyToInstall) {
+            if (!silent) _showUpdateDialog.value = true
+            return
+        }
+        updateCheckJob?.cancel()
+        if (!silent) {
+            _appUpdateState.value = AppUpdateUiState.Checking
+            _showUpdateDialog.value = true
+        }
+        updateCheckJob = viewModelScope.launch {
+            val result = appUpdateService.fetchLatestRelease()
+            result.onSuccess { release ->
+                lastFetchedRelease = release
+                val currentVersion = AppUpdateService.currentAppVersionName
+                if (release != null && AppUpdateService.isNewerVersion(release.versionName, currentVersion)) {
+                    _appUpdateState.value = AppUpdateUiState.UpdateAvailable(
+                        release = release,
+                        currentVersion = currentVersion
+                    )
+                    _showUpdateDialog.value = true
+                } else {
+                    _appUpdateState.value = AppUpdateUiState.UpToDate(
+                        currentVersion = currentVersion,
+                        latestRelease = release
+                    )
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "App update check failed", err)
+                if (!silent) {
+                    _appUpdateState.value = AppUpdateUiState.Error(
+                        message = "تعذر الاتصال للتحقق من التحديثات، تأكد من اتصال الإنترنت وحاول مجدداً."
+                    )
+                }
+            }
+        }
+    }
+
+    fun openWhatsNewDialog() {
+        val current = _appUpdateState.value
+        if (current is AppUpdateUiState.Idle) {
+            _appUpdateState.value = AppUpdateUiState.UpToDate(
+                currentVersion = AppUpdateService.currentAppVersionName,
+                latestRelease = lastFetchedRelease
+            )
+        }
+        _showUpdateDialog.value = true
+    }
+
+    fun dismissUpdateDialog() {
+        if (_appUpdateState.value !is AppUpdateUiState.Downloading) {
+            _showUpdateDialog.value = false
+        }
+    }
+
+    fun startDirectApkDownload(context: Context, release: AppUpdateRelease) {
+        if (_appUpdateState.value is AppUpdateUiState.Downloading) return
+        val appContext = context.applicationContext
+        updateDownloadJob?.cancel()
+        _showUpdateDialog.value = true
+        _appUpdateState.value = AppUpdateUiState.Downloading(
+            release = release,
+            progressPercent = 0,
+            downloadedBytes = 0L,
+            totalBytes = release.apkSizeBytes
+        )
+        updateDownloadJob = viewModelScope.launch {
+            try {
+                appUpdateService.downloadApk(appContext, release).collect { progress ->
+                    val completedPath = progress.completedFilePath
+                    if (progress.progressPercent >= 100 && completedPath != null) {
+                        _appUpdateState.value = AppUpdateUiState.ReadyToInstall(
+                            release = release,
+                            apkFilePath = completedPath,
+                            autoPromptPending = true
+                        )
+                    } else {
+                        _appUpdateState.value = AppUpdateUiState.Downloading(
+                            release = release,
+                            progressPercent = progress.progressPercent,
+                            downloadedBytes = progress.downloadedBytes,
+                            totalBytes = progress.totalBytes
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                _appUpdateState.value = AppUpdateUiState.UpdateAvailable(
+                    release = release,
+                    currentVersion = AppUpdateService.currentAppVersionName
+                )
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Direct APK download failed", e)
+                _appUpdateState.value = AppUpdateUiState.Error(
+                    message = e.localizedMessage ?: "تعذر تنزيل ملف التحديث، حاول مرة أخرى.",
+                    release = release
+                )
+            }
+        }
+    }
+
+    fun cancelApkDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+    }
+
+    fun markAutoInstallPromptConsumed() {
+        val current = _appUpdateState.value
+        if (current is AppUpdateUiState.ReadyToInstall && current.autoPromptPending) {
+            _appUpdateState.value = current.copy(autoPromptPending = false)
+        }
     }
 
     private companion object {

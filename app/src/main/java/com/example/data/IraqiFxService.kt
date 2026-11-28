@@ -1,5 +1,6 @@
 package com.example.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -18,11 +19,23 @@ class IraqiFxService(
     private val client: OkHttpClient = defaultClient()
 ) {
     suspend fun fetchLatestIraqiMarketRate(): Result<IraqiFxQuote> = withContext(Dispatchers.IO) {
-        val jsonAttempt = runCatching { fetchFromFxJson() }
+        val jsonAttempt = try {
+            Result.success(fetchFromFxJson())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
         if (jsonAttempt.isSuccess) {
             return@withContext jsonAttempt
         }
-        val htmlAttempt = runCatching { fetchFromFxHtml() }
+        val htmlAttempt = try {
+            Result.success(fetchFromFxHtml())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
         if (htmlAttempt.isSuccess) {
             return@withContext htmlAttempt
         }

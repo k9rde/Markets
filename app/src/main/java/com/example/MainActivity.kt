@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.AuthScreen
+import com.example.auth.safeFirebaseAuth
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
@@ -29,9 +30,7 @@ import com.example.data.local.GUEST_USER_ID
 import com.example.ui.MainAppScaffold
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.theme.MarketInventoryTheme
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,7 +81,9 @@ fun AppContent(
     settingsRepository: SettingsRepository,
     appSettings: AppSettings
 ) {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth?.currentUser) }
     var isGuestMode by remember { mutableStateOf(false) }
     var isStartupUnlocked by remember { mutableStateOf(false) }
 
@@ -92,15 +93,19 @@ fun AppContent(
         }
     }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-            if (auth.currentUser != null) {
-                isGuestMode = false
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose {}
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+                if (auth.currentUser != null) {
+                    isGuestMode = false
+                }
             }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     if (appSettings.appLockEnabled &&
@@ -143,7 +148,7 @@ fun AppContent(
             AuthScreen(
                 onAuthSuccess = {
                     isGuestMode = false
-                    currentUser = Firebase.auth.currentUser
+                    currentUser = firebaseAuth?.currentUser
                 },
                 onContinueAsGuest = {
                     isGuestMode = true
