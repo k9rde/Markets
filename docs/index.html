@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أسواقي — Markets | تحميل التطبيق</title>
+  <meta name="description" content="تحميل تطبيق أسواقي (Markets) لأندرويد — إدارة وجرد الأسواق والمخزون والصلاحية والديون وسعر الصرف اليومي بتصميم Liquid Glass." />
+  <link rel="icon" type="image/jpeg" href="images/app_icon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.09);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-2: #10b981;
+      --indigo: #6366f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(14, 165, 233, 0.22), transparent 36%),
+        radial-gradient(circle at 85% 18%, rgba(99, 102, 241, 0.20), transparent 38%),
+        radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.14), transparent 45%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero {
+      padding: 44px 28px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .app-icon {
+      width: 112px;
+      height: 112px;
+      border-radius: 28px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 18px 40px rgba(14, 165, 233, 0.28);
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 1.12rem;
+      max-width: 680px;
+      margin: 0 auto 24px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    .badge.version {
+      background: rgba(14, 165, 233, 0.18);
+      border-color: rgba(14, 165, 233, 0.45);
+      color: #7dd3fc;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 15px 30px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 800;
+      text-decoration: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      color: #ffffff;
+      box-shadow: 0 14px 34px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 18px 40px rgba(14, 165, 233, 0.45);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .meta-note {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .section-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin: 46px 0 18px;
+      text-align: center;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 760px) {
+      .bento-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .feature-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .feature-card img {
+      width: 100%;
+      border-radius: 18px;
+      display: block;
+      object-fit: cover;
+      max-height: 360px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .feature-card p {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 760px) {
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .step-card {
+      padding: 22px;
+      text-align: center;
+    }
+
+    .step-num {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: rgba(14, 165, 233, 0.18);
+      border: 1px solid rgba(14, 165, 233, 0.4);
+      color: #7dd3fc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .contact-card {
+      margin-top: 38px;
+      padding: 26px;
+      text-align: center;
+    }
+
+    .contact-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .contact-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 14px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      transition: background 0.2s ease;
+    }
+
+    .contact-pill.wa {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .contact-pill.ig {
+      border-color: rgba(236, 72, 153, 0.45);
+      background: rgba(236, 72, 153, 0.14);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 36px;
+    }
+
+    footer a {
+      color: #7dd3fc;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="glass-card hero">
+      <img src="images/app_icon.jpg" alt="أيقونة تطبيق أسواقي" class="app-icon" />
+      <h1>أسواقي — Markets</h1>
+      <p class="subtitle">
+        منظومة متكاملة لإدارة وجرد السوبرماركت والمحلات التجارية في تطبيق واحد — رادار الصلاحية، ماسح الباركود، الدفعات، الديون، الأرباح، وسعر الصرف اليومي بتصميم Liquid Glass.
+      </p>
+
+      <div class="badges">
+        <span class="badge version" id="version-badge">الإصدار v1.0.0</span>
+        <span class="badge">أندرويد 7.0 فأعلى</span>
+        <span class="badge">Kotlin &amp; Jetpack Compose</span>
+        <span class="badge" id="size-badge">ملف APK جاهز للتثبيت</span>
+      </div>
+
+      <div class="actions">
+        <a id="direct-download-btn"
+           href="https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk"
+           class="btn btn-primary">
+          ⬇ تحميل مباشر (APK)
+        </a>
+        <a href="https://github.com/k9rde/Markets/releases" class="btn btn-secondary">
+          📦 كل الإصدارات على GitHub
+        </a>
+        <a href="https://github.com/k9rde/Markets" class="btn btn-secondary">
+          💻 صفحة الكود المصدري
+        </a>
+      </div>
+
+      <p class="meta-note" id="release-note">
+        يتم التحميل مباشرة من أحدث إصدار رسمي على GitHub Releases بدون أي روابط وسيطة.
+      </p>
+    </section>
+
+    <h2 class="section-title">نظرة على واجهات ومميزات التطبيق</h2>
+    <section class="bento-grid">
+      <article class="glass-card feature-card">
+        <img src="images/bento_home_departments.jpg" alt="الأقسام التفاعلية في الرئيسية" />
+        <h3>الأقسام التفاعلية في الرئيسية</h3>
+        <p>اضغط على أي قسم لعرض جميع منتجاته فوراً أسفل شريط الأقسام مع أزرار الزيادة والنقصان السريعة.</p>
+      </article>
+
+      <article class="glass-card feature-card">
+        <img src="images/bento_debts_fx.jpg" alt="سعر الصرف العراقي والديون والأرباح" />
+        <h3>الديون والأرباح وسعر الصرف اليومي</h3>
+        <p>تذكير واتساب بديون الزبائن بضغطة زر، حساب صافي الربح، وتحديث تلقائي لسعر صرف الدولار والـ ١٠٠ دولار.</p>
+      </article>
+
+      <article class="glass-card feature-card">
+        <img src="images/bento_expiry_radar.jpg" alt="رادار الصلاحية وتنبيهات الانتهاء" />
+        <h3>رادار الصلاحية على مرحلتين</h3>
+        <p>تحذير مبكر قبل ١٤ يوماً وإنذار أخير عاجل قبل ٧ أيام من انتهاء الصلاحية مع إشعارات على الجهاز.</p>
+      </article>
+
+      <article class="glass-card feature-card">
+        <img src="images/bento_barcode_scanner.jpg" alt="ماسح الباركود وتتبع الدفعات" />
+        <h3>ماسح الباركود وتتبع الدفعات (FEFO)</h3>
+        <p>مسح فوري بالكاميرا والفلاش للإضافة والجرد مع ترتيب الدفعات حسب الأقرب للانتهاء.</p>
+      </article>
+    </section>
+
+    <h2 class="section-title">طريقة التثبيت على هاتفك</h2>
+    <section class="steps-grid">
+      <div class="glass-card step-card">
+        <div class="step-num">١</div>
+        <h3>اضغط تحميل مباشر</h3>
+        <p class="meta-note">سينزل ملف <b>Aswaqi-Markets.apk</b> مباشرة على هاتفك.</p>
+      </div>
+      <div class="glass-card step-card">
+        <div class="step-num">٢</div>
+        <h3>اسمح بالتثبيت</h3>
+        <p class="meta-note">افتح الملف وفعّل خيار التثبيت من المتصفح أو مدير الملفات عند الطلب.</p>
+      </div>
+      <div class="glass-card step-card">
+        <div class="step-num">٣</div>
+        <h3>ابدأ بإدارة متجرك</h3>
+        <p class="meta-note">سجّل الدخول بحساب Google للمزامنة السحابية أو ابدأ فوراً بوضع الضيف.</p>
+      </div>
+    </section>
+
+    <section class="glass-card contact-card">
+      <h2>للتواصل مع المطور</h2>
+      <p class="meta-note">للدعم الفني، الاقتراحات، أو طلب نسخ مخصصة لمحلك التجاري</p>
+      <div class="contact-links">
+        <a href="https://wa.me/9647746088000" class="contact-pill wa" target="_blank" rel="noopener">
+          واتساب: 9647746088000+
+        </a>
+        <a href="https://www.instagram.com/k9rde" class="contact-pill ig" target="_blank" rel="noopener">
+          إنستغرام: @k9rde
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      أسواقي — Markets © 2026 • مرخّص برخصة <a href="https://github.com/k9rde/Markets/blob/main/LICENSE">MIT</a>
+    </footer>
+  </div>
+
+  <script>
+    (async function loadLatestRelease() {
+      try {
+        const res = await fetch('https://api.github.com/repos/k9rde/Markets/releases/latest');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.tag_name) {
+          document.getElementById('version-badge').textContent = 'الإصدار ' + data.tag_name;
+        }
+        const apk = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
+        if (apk) {
+          document.getElementById('direct-download-btn').href = apk.browser_download_url;
+          const mb = (apk.size / (1024 * 1024)).toFixed(1);
+          document.getElementById('size-badge').textContent = 'الحجم: ' + mb + ' MB';
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

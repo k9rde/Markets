@@ -67,6 +67,13 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
+      - name: Accept Android SDK licenses
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
+        run: |
+          if [ -d "${ANDROID_HOME}/cmdline-tools/latest/bin" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Set up Gradle
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: gradle/actions/setup-gradle@v4
@@ -82,6 +89,7 @@ jobs:
         run: |
           mkdir -p release-assets
           cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
+          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
 
       - name: Create GitHub Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'

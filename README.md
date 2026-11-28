@@ -11,6 +11,11 @@
 ![المنصة](https://img.shields.io/badge/PLATFORM-ANDROID-6366F1?style=for-the-badge)
 ![التقنية](https://img.shields.io/badge/KOTLIN-COMPOSE-F97316?style=for-the-badge)
 
+<br/>
+
+[![تحميل مباشر APK](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D8%AA%D8%AD%D9%85%D9%8A%D9%84_%D9%85%D8%A8%D8%A7%D8%B4%D8%B1-APK-10B981?style=for-the-badge)](https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk)
+[![صفحة التحميل](https://img.shields.io/badge/%D8%B5%D9%81%D8%AD%D8%A9_%D8%A7%D9%84%D8%AA%D8%AD%D9%85%D9%8A%D9%84-%D8%A7%D9%84%D8%B1%D8%B3%D9%85%D9%8A%D8%A9-0EA5E9?style=for-the-badge)](https://k9rde.github.io/Markets/)
+
 </div>
 
 <br/>
@@ -104,9 +109,11 @@
 
 ## التحميل والإصدارات
 
-يمكنك تحميل أحدث نسخة APK جاهزة للتثبيت مباشرة من قسم الإصدارات:
+يمكنك تحميل أحدث نسخة APK جاهزة للتثبيت مباشرة بضغطة زر أو عبر صفحة التحميل الرسمية:
 
-- **[الانتقال إلى صفحة الإصدارات (Releases)](https://github.com/k9rde/Markets/releases)**
+- **[⬇️ تحميل مباشر لملف التطبيق (Aswaqi-Markets.apk)](https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk)**
+- **[🌐 صفحة التحميل الرسمية للتطبيق](https://k9rde.github.io/Markets/)**
+- **[📦 صفحة جميع الإصدارات (Releases)](https://github.com/k9rde/Markets/releases)**
 - يتم بناء ملف الـ APK وإرفاقه تلقائياً مع كل إصدار جديد عبر GitHub Actions.
 - متطلبات التشغيل: نظام أندرويد 7.0 (API 24) أو أحدث.
 
