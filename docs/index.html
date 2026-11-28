@@ -143,98 +143,40 @@
       text-align: center;
     }
 
-    /* Unified Single Compact Showcase Box */
+    /* Single Home Screen Showcase Box */
     .unified-showcase {
-      padding: 18px;
+      padding: 20px;
     }
 
     .showcase-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: center;
       margin-bottom: 14px;
-      padding: 0 4px;
+      text-align: center;
     }
 
     .showcase-header h2 {
-      font-size: 1.2rem;
+      font-size: 1.25rem;
       font-weight: 800;
       margin: 0;
-    }
-
-    .showcase-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .showcase-hint {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-left: 4px;
-    }
-
-    .nav-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.07);
-      color: #f8fafc;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.2s ease;
-    }
-
-    .nav-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
     }
 
     .carousel-frame {
       background: #0d1117;
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 20px;
-      padding: 12px;
-    }
-
-    .carousel-track {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scroll-behavior: smooth;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-    }
-
-    .carousel-track::-webkit-scrollbar {
-      display: none;
-    }
-
-    .slide-item {
-      flex: 0 0 82%;
-      scroll-snap-align: center;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
     }
 
-    @media (min-width: 700px) {
-      .slide-item {
-        flex: 0 0 calc(50% - 6px);
-        scroll-snap-align: start;
-      }
-    }
-
     .slide-media {
       width: 100%;
-      height: 245px;
+      max-width: 520px;
+      height: 290px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -245,7 +187,7 @@
 
     @media (min-width: 700px) {
       .slide-media {
-        height: 270px;
+        height: 340px;
       }
     }
 
@@ -260,38 +202,16 @@
     }
 
     .slide-label {
-      margin-top: 8px;
-      font-size: 0.92rem;
+      margin-top: 12px;
+      font-size: 1rem;
       font-weight: 800;
       color: #f8fafc;
     }
 
     .slide-desc {
-      font-size: 0.78rem;
+      font-size: 0.85rem;
       color: #94a3b8;
-      margin-top: 2px;
-    }
-
-    .carousel-dots {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .carousel-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      border: none;
-      background: rgba(255, 255, 255, 0.24);
-      cursor: pointer;
-      transition: width 0.2s ease, background 0.2s ease;
-    }
-
-    .carousel-dot.active {
-      width: 24px;
-      background: #38bdf8;
+      margin-top: 4px;
     }
 
     .steps-grid {
@@ -438,55 +358,15 @@
 
     <section class="glass-card unified-showcase" style="margin-top: 26px;">
       <div class="showcase-header">
-        <h2>صور وواجهات التطبيق</h2>
-        <div class="showcase-controls">
-          <span class="showcase-hint">اسحب للتصفح</span>
-          <button type="button" class="nav-btn" onclick="scrollGallery(-1)" aria-label="السابق">›</button>
-          <button type="button" class="nav-btn" onclick="scrollGallery(1)" aria-label="التالي">‹</button>
-        </div>
+        <h2>واجهة الصفحة الرئيسية</h2>
       </div>
 
       <div class="carousel-frame">
-        <div class="carousel-track" id="showcase-track">
-          <div class="slide-item">
-            <div class="slide-media">
-              <img src="images/bento_home_departments.jpg" alt="الأقسام التفاعلية في الرئيسية" />
-            </div>
-            <div class="slide-label">الأقسام التفاعلية في الرئيسية</div>
-            <div class="slide-desc">عرض منتجات كل قسم مباشرة مع الزيادة والنقصان</div>
-          </div>
-
-          <div class="slide-item">
-            <div class="slide-media">
-              <img src="images/bento_expiry_radar.jpg" alt="رادار الصلاحية وتنبيهات الانتهاء" />
-            </div>
-            <div class="slide-label">رادار الصلاحية</div>
-            <div class="slide-desc">تنبيهات مبكرة قبل ١٤ و٧ أيام من الانتهاء</div>
-          </div>
-
-          <div class="slide-item">
-            <div class="slide-media">
-              <img src="images/bento_barcode_scanner.jpg" alt="ماسح الباركود وتتبع الدفعات" />
-            </div>
-            <div class="slide-label">الباركود والدفعات (FEFO)</div>
-            <div class="slide-desc">مسح فوري بالكاميرا والفلاش مع تمييز الدفعات</div>
-          </div>
-
-          <div class="slide-item">
-            <div class="slide-media">
-              <img src="images/bento_debts_fx.jpg" alt="الديون والأرباح وسعر الصرف العراقي" />
-            </div>
-            <div class="slide-label">الديون والأرباح وسعر الصرف</div>
-            <div class="slide-desc">تذكير واتساب وتحديث يومي للدولار وصافي الربح</div>
-          </div>
+        <div class="slide-media">
+          <img src="images/bento_home_departments.jpg" alt="الصفحة الرئيسية للتطبيق" />
         </div>
-      </div>
-
-      <div class="carousel-dots" id="carousel-dots">
-        <button type="button" class="carousel-dot active" onclick="goToSlide(0)" aria-label="الصورة 1"></button>
-        <button type="button" class="carousel-dot" onclick="goToSlide(1)" aria-label="الصورة 2"></button>
-        <button type="button" class="carousel-dot" onclick="goToSlide(2)" aria-label="الصورة 3"></button>
-        <button type="button" class="carousel-dot" onclick="goToSlide(3)" aria-label="الصورة 4"></button>
+        <div class="slide-label">الأقسام التفاعلية في الرئيسية</div>
+        <div class="slide-desc">عرض منتجات كل قسم مباشرة مع الزيادة والنقصان</div>
       </div>
     </section>
 
@@ -564,43 +444,6 @@
         }
       } catch (_) {}
     })();
-
-    const track = document.getElementById('showcase-track');
-    const dots = document.querySelectorAll('#carousel-dots .carousel-dot');
-
-    function updateActiveDot() {
-      const slides = track.querySelectorAll('.slide-item');
-      if (!slides.length) return;
-      const trackRect = track.getBoundingClientRect();
-      const center = trackRect.left + trackRect.width / 2;
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      slides.forEach((slide, i) => {
-        const rect = slide.getBoundingClientRect();
-        const dist = Math.abs(rect.left + rect.width / 2 - center);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = i;
-        }
-      });
-      dots.forEach((d, i) => d.classList.toggle('active', i === bestIdx));
-    }
-
-    function goToSlide(idx) {
-      const slides = track.querySelectorAll('.slide-item');
-      if (!slides[idx]) return;
-      slides[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
-
-    function scrollGallery(dir) {
-      const current = Array.from(dots).findIndex(d => d.classList.contains('active'));
-      const next = Math.max(0, Math.min(dots.length - 1, current + dir));
-      goToSlide(next);
-    }
-
-    track.addEventListener('scroll', () => {
-      window.requestAnimationFrame(updateActiveDot);
-    });
   </script>
 </body>
 </html>
