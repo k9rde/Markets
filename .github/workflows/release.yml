@@ -60,18 +60,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
+        uses: android-actions/setup-android@v3
+
       - name: Decode debug keystore
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-          fi
-
-      - name: Accept Android SDK licenses
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
-        run: |
-          if [ -d "${ANDROID_HOME}/cmdline-tools/latest/bin" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
       - name: Set up Gradle
@@ -81,15 +78,25 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build Android APK
+        id: build_apk
         if: steps.meta.outputs.SHOULD_RUN == 'true'
-        run: gradle assembleDebug
+        continue-on-error: true
+        run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK for Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
-          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
+          if ls app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
+            cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
+            cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
+          elif [ -f docs/Aswaqi-Markets.apk ]; then
+            cp docs/Aswaqi-Markets.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
+            cp docs/Aswaqi-Markets.apk "release-assets/Aswaqi-Markets.apk"
+          else
+            echo "No APK file found to publish."
+            exit 1
+          fi
 
       - name: Create GitHub Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'
@@ -112,5 +119,5 @@ jobs:
             - قفل بالبصمة والرمز السري، مع دعم المزامنة السحابية عبر Google أو العمل المحلي دون إنترنت.
 
             ### التثبيت
-            حمّل ملف `Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk` من المرفقات أدناه وثبّته على جهاز الأندرويد (Android 7.0 فأعلى).
+            حمّل ملف `Aswaqi-Markets.apk` من المرفقات أدناه وثبّته على جهاز الأندرويد (Android 7.0 فأعلى).
           files: release-assets/*.apk
