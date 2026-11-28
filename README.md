@@ -1,109 +1,104 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable/ic_aswaqi_launcher_1795813580910.jpg" width="128" height="128" alt="Markets App Icon" />
+<img src="app/src/main/res/drawable/ic_aswaqi_launcher_1795813580910.jpg" width="128" height="128" alt="أيقونة تطبيق أسواقي" />
 
-# Markets — أسواقي
+# أسواقي — Markets
 
 ---
 
-![Release](https://img.shields.io/badge/RELEASE-V1.0.0-0EA5E9?style=for-the-badge)
-![Platform](https://img.shields.io/badge/PLATFORM-ANDROID-10B981?style=for-the-badge)
-![Design](https://img.shields.io/badge/DESIGN-LIQUID%20GLASS-6366F1?style=for-the-badge)
-![Stack](https://img.shields.io/badge/KOTLIN-JETPACK%20COMPOSE-F97316?style=for-the-badge)
+![الإصدار](https://img.shields.io/badge/VERSION-V1.0.0-0EA5E9?style=for-the-badge)
+![المنصة](https://img.shields.io/badge/PLATFORM-ANDROID-10B981?style=for-the-badge)
+![التصميم](https://img.shields.io/badge/UI-LIQUID%20GLASS-6366F1?style=for-the-badge)
+![التقنية](https://img.shields.io/badge/KOTLIN-COMPOSE-F97316?style=for-the-badge)
 
 </div>
 
 <br/>
 
-**Market inventory, reimagined. Different by design. Smooth by nature.**
+<div dir="rtl">
 
-**A complete store inventory & accounting hub, all in one app:** Smart expiry tracking for shelves, instant camera barcode scanning, FEFO batch control, customer debts, and net profit tracking — one tap away.
+**إدارة وجرد الأسواق، بأسلوب جديد كلياً. تصميم مختلف، وسلاسة فائقة بطبيعتها.**
 
-No clutter. No complexity. Just a gorgeous **Liquid Glass** interface built for RTL Arabic with crystal-clear Light & Dark themes, automatic daily Iraqi USD exchange rate sync, and seamless **Cloud + Offline** persistence.
+**منظومة متكاملة لإدارة السوبرماركت والمحلات التجارية في تطبيق واحد:** راقب المخزون، وتابع تواريخ الإنتاج والانتهاء، وامسح الباركود بالكاميرا، وأدر دفتر الديون والمصروفات والأرباح بلمسة واحدة.
 
-**A fresh way to manage your market.**
+بدون تعقيد أو فوضى. واجهة **Liquid Glass** زجاجية أنيقة تدعم الوضعين الليلي والنهاري بوضوح تام، مع تحديث تلقائي يومي لسعر صرف الدولار في السوق العراقي، وتتبع الدفعات المتعددة، ومزامنة سحابية أو عمل محلي دون إنترنت.
+
+**طريقة عصرية جديدة لإدارة متجرك بكل احترافية.**
+
+</div>
 
 <br/>
 
 <div align="center">
-  <img src="app/src/main/res/drawable/img_store_hero.jpg" width="100%" alt="Markets Store Showcase" />
+  <img src="app/src/main/res/drawable/img_store_hero.jpg" width="100%" alt="واجهة تطبيق أسواقي" />
 </div>
 
 <br/>
 
+<div dir="rtl">
+
 <table>
   <tr>
-    <td width="25%" valign="top">
-      <sub><b>Expiry Radar</b></sub><br/>
-      <h3>Two-stage alerts.<br/>Zero dead stock.</h3>
-      <p>Automatic warnings <b>14 days</b> before expiry and urgent final alerts <b>7 days</b> before, with system notifications.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>رادار الصلاحية</b></sub><br/>
+      <h3>تنبيهات على مرحلتين.<br/>صفر بضاعة منتهية.</h3>
+      <p>تحذير مبكر قبل الانتهاء بـ <b>١٤ يوماً</b> وإنذار أخير عاجل قبل الانتهاء بـ <b>٧ أيام</b> مع إشعارات فورية على الجهاز.</p>
     </td>
-    <td width="50%" valign="top" colspan="2">
-      <sub><b>Liquid Glass + Inline Departments</b></sub><br/>
-      <h3>Every department,<br/>right on Home.</h3>
-      <p>Tap any market section — Sweets, Dairy, Cheese, Meats, Frozen, Soft & Natural Drinks, Cleaning, Household — to reveal its live items immediately with quick <b>+1 / -1</b> stock controls.</p>
+    <td width="50%" valign="top" align="right" colspan="2">
+      <sub><b>تصميم زجاجي + أقسام تفاعلية</b></sub><br/>
+      <h3>كل أقسام متجرك<br/>مباشرة في الرئيسية.</h3>
+      <p>اضغط على أي قسم — الحلويات، الألبان، الأجبان، اللحوم، المثلجات، المشروبات الغازية والطبيعية، المنظفات، والمواد المنزلية — لعرض كل منتجاته تحته فوراً مع أزرار الزيادة والنقصان السريعة.</p>
     </td>
-    <td width="25%" valign="top">
-      <sub><b>CameraX + ML Kit</b></sub><br/>
-      <h3>Scan barcodes<br/>in an instant.</h3>
-      <p>Fast barcode scanning with torch toggle for adding items, searching inventory, and stocktaking.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>ماسح الباركود بالكاميرا</b></sub><br/>
+      <h3>امسح أي منتج<br/>في لحظة.</h3>
+      <p>مسح فوري بالكاميرا مع تشغيل الفلاش للإضافة السريعة، البحث في المخزون، وإجراء الجرد الفعلي.</p>
     </td>
   </tr>
   <tr>
-    <td width="25%" valign="top">
-      <sub><b>FEFO Tracking</b></sub><br/>
-      <h3>Multi-batch<br/>sell priority.</h3>
-      <p>Group products by item and highlight the earliest expiring batch (<b>FEFO</b>) automatically.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>تتبع الدفعات (FEFO)</b></sub><br/>
+      <h3>أولوية البيع<br/>للأقرب انتهاءً.</h3>
+      <p>تجميع دفعات الصنف الواحد تلقائياً وتمييز الدفعة الأقرب لانتهاء الصلاحية لتصريفها أولاً.</p>
     </td>
-    <td width="25%" valign="top">
-      <sub><b>Debts + WhatsApp</b></sub><br/>
-      <h3>One-tap payment<br/>reminders.</h3>
-      <p>Track customer & supplier balances, partial payments, and send ready WhatsApp reminders.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>الديون + واتساب</b></sub><br/>
+      <h3>تذكير بالدَين<br/>بضغطة زر.</h3>
+      <p>تسجيل ديون الزبائن ومستحقات الموردين، الدفعات الجزئية، وإرسال رسالة تذكير جاهزة عبر واتساب.</p>
     </td>
-    <td width="25%" valign="top">
-      <sub><b>Expenses & Profit</b></sub><br/>
-      <h3>Know your true<br/>net profit.</h3>
-      <p>Log daily store expenses across 7 categories and calculate real net profit after costs.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>المصروفات والأرباح</b></sub><br/>
+      <h3>اعرف صافي ربحك<br/>الحقيقي بدقة.</h3>
+      <p>توثيق مصروفات المحل اليومية وحساب صافي الربح التقديري بعد خصم المصروفات مع تصدير التقارير.</p>
     </td>
-    <td width="25%" valign="top">
-      <sub><b>Security & FX</b></sub><br/>
-      <h3>PIN, Biometrics<br/>& Daily USD.</h3>
-      <p>Protect sensitive ledgers with 4-digit PIN & fingerprint lock, plus daily auto-synced Iraqi USD rates.</p>
+    <td width="25%" valign="top" align="right">
+      <sub><b>الأمان وسعر الصرف</b></sub><br/>
+      <h3>قفل بالبصمة<br/>وصرف يومي تلقائي.</h3>
+      <p>حماية برمز سري وبصمة الإصبع أو الوجه، مع تحديث تلقائي لسعر صرف الدولار والـ ١٠٠ دولار يومياً.</p>
     </td>
   </tr>
 </table>
 
 ---
 
-<div dir="rtl">
+## المميزات التفصيلية للتطبيق
 
-## نبذة عن التطبيق (أسواقي — Markets)
-
-**إدارة وجرد الأسواق، بأسلوب جديد كلياً. تصميم زجاجي عصري، وسلاسة فائقة.**
-
-تطبيق متكامل لإدارة السوبرماركت والمحلات التجارية في مكان واحد:
-
-- **رادار الصلاحية والتنبيهات:** تحذير مبكر قبل انتهاء الصلاحية بأسبوعين، وإنذار أخير قبل الانتهاء بأسبوع مع إشعارات فورية.
-- **ماسح الباركود بالكاميرا:** مسح فوري مع الفلاش لإضافة الأصناف والبحث والجرد الفعلي.
-- **تتبع الدفعات المتعددة (FEFO):** تجميع دفعات الصنف الواحد مع تمييز الدفعة الأقرب انتهاءً لأولوية البيع.
-- **أقسام الأسواق التفاعلية:** تصفح منتجات كل قسم مباشرة أسفل شريط الأقسام في الصفحة الرئيسية.
-- **دفتر الديون وتذكير واتساب:** متابعة ديون الزبائن والموردين مع الدفعات الجزئية وإرسال تذكير جاهز عبر واتساب.
-- **المصروفات وصافي الربح:** تسجيل المصروفات اليومية وحساب صافي الربح الفعلي مع تقارير قابلة للمشاركة.
-- **سعر صرف الدولار اليومي:** تحديث تلقائي عند الدخول للتطبيق مع عرض سعر الدولار وسعر الـ 100 دولار وحاسبة تحويل سريعة.
-- **الحماية والخصوصية:** قفل التطبيق أو الأقسام الحساسة برمز سري وبصمة الإصبع أو الوجه.
-- **سحابي ومحلي:** مزامنة سحابية عبر حساب Google مع Firebase Firestore، أو عمل محلي دون إنترنت بوضع الضيف عبر Room.
-
-</div>
+- **جرد متكامل بالصلاحية:** تتبع دقيق لتواريخ الإنتاج والانتهاء مع تصنيف تلقائي للحالات (سليم، تحذير مبكر، تحذير أخير، منتهي الصلاحية).
+- **واجهة Liquid Glass ذكية:** تصميم زجاجي شفاف يتكيف تلقائياً مع الوضع النهاري والليلي بتباين واضح ومريح للعين.
+- **دعم الوضع السحابي ووضع الضيف:** تسجيل الدخول بحساب Google للمزامنة السحابية الآمنة، أو الاستخدام الفوري دون إنترنت بوضع الضيف مع الحفظ المحلي.
+- **مشاركة وتصدير التقارير:** تصدير قوائم الجرد، تقارير الصلاحية، كشوفات الديون، وتقارير المصروفات والأرباح بسهولة.
 
 ---
 
-## Tech Stack
+## التقنيات المستخدمة
 
-| Layer | Technology |
+| القسم | التقنية |
 | :--- | :--- |
-| **Language & UI** | Kotlin • Jetpack Compose • Material Design 3 (Liquid Glass) |
-| **Architecture** | MVVM • StateFlow • Kotlin Coroutines |
-| **Cloud & Auth** | Firebase Firestore • Firebase Auth (Google Sign-In via Credential Manager) |
-| **Offline & Prefs** | Room Database (Guest Mode) • DataStore Preferences |
-| **Scanner & Security** | CameraX • Google ML Kit Barcode Scanning • AndroidX Biometric |
-| **Networking** | OkHttp |
+| **اللغة والواجهة** | Kotlin • Jetpack Compose • Material Design 3 |
+| **هيكلة البيانات** | MVVM • StateFlow • Kotlin Coroutines |
+| **السحابة والمصادقة** | Firebase Firestore • Firebase Auth (Google Sign-In) |
+| **التخزين المحلي** | Room Database • DataStore Preferences |
+| **الماسح والأمان** | CameraX • ML Kit Barcode • AndroidX Biometric |
+| **الشبكة والأسعار** | OkHttp |
+
+</div>
