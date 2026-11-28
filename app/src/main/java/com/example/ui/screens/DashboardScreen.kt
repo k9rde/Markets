@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
@@ -129,6 +130,7 @@ fun DashboardScreen(
     val alertColors = LocalAlertColors.current
     val isDark = isAppInDarkSurface()
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
+    var selectedDepartment by remember { mutableStateOf<ProductCategory?>(null) }
 
     var hasNotifPermission by remember {
         mutableStateOf(ExpiryNotificationHelper.hasNotificationPermission(context))
@@ -764,15 +766,49 @@ fun DashboardScreen(
                     }
                 }
 
-                // 5. Supermarket Departments Quick Access Strip
+                // 5. Supermarket Departments Quick Access Strip + Inline Selected Department Products
                 item(key = "dash_departments") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "أقسام الأسواق",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "أقسام الأسواق",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (selectedDepartment != null) {
+                                Surface(
+                                    onClick = { selectedDepartment = null },
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.86f),
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    modifier = Modifier.testTag("dash_dept_close")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = "إخفاء منتجات القسم",
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "إغلاق",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         val prioritizedCategories = remember(summary.categoryCounts) {
                             ProductCategory.entries.sortedByDescending { summary.categoryCounts[it] ?: 0 }
                         }
@@ -784,15 +820,33 @@ fun DashboardScreen(
                         ) {
                             prioritizedCategories.forEach { category ->
                                 val count = summary.categoryCounts[category] ?: 0
+                                val isSelected = selectedDepartment == category
                                 Surface(
-                                    onClick = { onJumpToInventory(InventoryFilter.ALL, category) },
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.84f),
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    onClick = {
+                                        selectedDepartment = if (isSelected) null else category
+                                    },
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.18f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.84f)
+                                    },
+                                    contentColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                     shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(
-                                        1.dp,
-                                        if (isDark) Color.White.copy(alpha = 0.20f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.50f)
-                                    )
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else if (isDark) {
+                                            Color.White.copy(alpha = 0.20f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.50f)
+                                        }
+                                    ),
+                                    modifier = Modifier.testTag("dash_dept_chip_${category.name}")
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -808,8 +862,236 @@ fun DashboardScreen(
                                         Text(
                                             text = if (count > 0) "${category.arabicLabel} ($count)" else category.arabicLabel,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val activeDept = selectedDepartment
+                if (activeDept != null) {
+                    val deptItems = allItems
+                        .filter { it.categoryEnum() == activeDept }
+                        .sortedBy { if (it.expirationDateMillis > 0L) it.expirationDateMillis else Long.MAX_VALUE }
+
+                    item(key = "dash_dept_items_header_${activeDept.name}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "محتويات قسم ${activeDept.arabicLabel} (${deptItems.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                onClick = { onJumpToInventory(InventoryFilter.ALL, activeDept) },
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "فتح بالمخزون",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (deptItems.isEmpty()) {
+                        item(key = "dash_dept_items_empty_${activeDept.name}") {
+                            LiquidGlassPanel(
+                                cornerRadius = 18.dp,
+                                tintColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "لا توجد أصناف مضافة في قسم ${activeDept.arabicLabel} بعد",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        onClick = onAddProduct,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Add,
+                                                contentDescription = "إضافة صنف",
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = "إضافة صنف",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items(deptItems, key = { "dash_dept_item_${it.id}" }) { item ->
+                            val status = ExpiryEvaluator.evaluate(
+                                expirationDateMillis = item.expirationDateMillis,
+                                earlyWarningDays = settings.earlyWarningDays.toLong(),
+                                finalWarningDays = settings.finalWarningDays.toLong()
+                            )
+                            val (statusColor, _) = alertPaletteFor(status.level)
+                            LiquidGlassPanel(
+                                cornerRadius = 18.dp,
+                                tintColor = statusColor,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .clickable { onEditItem(item) }
+                                    .testTag("dash_dept_item_${item.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = item.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "الكمية: ${item.quantity} ${item.unit} • البيع: ${formatNumber(item.sellingPrice)} ${settings.currencySymbol}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Surface(
+                                                color = statusColor.copy(alpha = 0.14f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = status.badgeText,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = statusColor,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            if (item.batchNumber.isNotBlank()) {
+                                                Text(
+                                                    text = "دفعة ${item.batchNumber}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(Modifier.width(6.dp))
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (item.quantity > 0L) {
+                                            Surface(
+                                                onClick = {
+                                                    onQuickAdjust(
+                                                        item,
+                                                        (item.quantity - 1L).coerceAtLeast(0L),
+                                                        StockActionType.STOCK_OUT
+                                                    )
+                                                },
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Remove,
+                                                        contentDescription = "إنقاص ١",
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                onQuickAdjust(
+                                                    item,
+                                                    item.quantity + 1L,
+                                                    StockActionType.STOCK_IN
+                                                )
+                                            },
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                            contentColor = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Add,
+                                                    contentDescription = "زيادة ١",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { onEditItem(item) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Edit,
+                                                contentDescription = "تعديل الصنف",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
