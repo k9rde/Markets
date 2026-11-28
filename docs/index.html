@@ -12,14 +12,9 @@
   <style>
     :root {
       --bg: #070b14;
-      --surface: rgba(255, 255, 255, 0.05);
-      --surface-hover: rgba(255, 255, 255, 0.09);
       --border: rgba(255, 255, 255, 0.14);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #0ea5e9;
-      --accent-2: #10b981;
-      --indigo: #6366f1;
     }
 
     * {
@@ -58,8 +53,6 @@
     .hero {
       padding: 44px 28px;
       text-align: center;
-      position: relative;
-      overflow: hidden;
     }
 
     .app-icon {
@@ -91,7 +84,7 @@
       flex-wrap: wrap;
       justify-content: center;
       gap: 10px;
-      margin-bottom: 30px;
+      margin-bottom: 28px;
     }
 
     .badge {
@@ -112,49 +105,30 @@
 
     .actions {
       display: flex;
-      flex-wrap: wrap;
       justify-content: center;
-      gap: 14px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
-    .btn {
+    .btn-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      padding: 15px 30px;
+      padding: 16px 38px;
       border-radius: 18px;
       font-family: inherit;
-      font-size: 1.05rem;
+      font-size: 1.12rem;
       font-weight: 800;
       text-decoration: none;
-      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-      cursor: pointer;
-    }
-
-    .btn:hover {
-      transform: translateY(-2px);
-    }
-
-    .btn-primary {
       background: linear-gradient(135deg, #10b981, #0ea5e9);
       color: #ffffff;
       box-shadow: 0 14px 34px rgba(16, 185, 129, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
 
     .btn-primary:hover {
+      transform: translateY(-2px);
       box-shadow: 0 18px 40px rgba(14, 165, 233, 0.45);
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.12);
     }
 
     .meta-note {
@@ -165,51 +139,91 @@
     .section-title {
       font-size: 1.55rem;
       font-weight: 800;
-      margin: 46px 0 18px;
+      margin: 42px 0 18px;
       text-align: center;
     }
 
-    .bento-grid {
+    /* Unified Single Showcase Box */
+    .unified-showcase {
+      padding: 20px;
+    }
+
+    .bento-collage {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
+      grid-template-columns: 1fr 1.65fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 14px;
     }
 
-    @media (max-width: 760px) {
-      .bento-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .feature-card {
-      padding: 18px;
+    .bento-item {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0d1117;
+      border: 1px solid rgba(255, 255, 255, 0.10);
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      transition: transform 0.2s ease, border-color 0.2s ease;
     }
 
-    .feature-card:hover {
-      transform: translateY(-3px);
-      border-color: rgba(255, 255, 255, 0.26);
+    .bento-item.tall-right {
+      grid-column: 1;
+      grid-row: 1 / span 2;
     }
 
-    .feature-card img {
+    .bento-item.wide-top {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .bento-item.wide-bottom {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .bento-item.tall-left {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+
+    .bento-item img {
       width: 100%;
-      border-radius: 18px;
-      display: block;
+      height: 100%;
       object-fit: cover;
-      max-height: 360px;
+      display: block;
     }
 
-    .feature-card h3 {
-      font-size: 1.15rem;
+    .bento-caption {
+      padding: 12px 14px;
+      background: linear-gradient(180deg, rgba(13, 17, 23, 0.65), rgba(13, 17, 23, 0.96));
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .bento-caption h3 {
+      font-size: 0.98rem;
       font-weight: 800;
+      color: #f8fafc;
+      margin-bottom: 2px;
     }
 
-    .feature-card p {
-      color: var(--muted);
-      font-size: 0.96rem;
+    .bento-caption p {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 820px) {
+      .bento-collage {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+
+      .bento-item.tall-right,
+      .bento-item.wide-top,
+      .bento-item.wide-bottom,
+      .bento-item.tall-left {
+        grid-column: auto;
+        grid-row: auto;
+      }
     }
 
     .steps-grid {
@@ -243,42 +257,79 @@
       margin-bottom: 10px;
     }
 
-    .contact-card {
+    /* Developer Contact Card matching Settings Liquid Glass design */
+    .dev-contact-card {
       margin-top: 38px;
-      padding: 26px;
-      text-align: center;
+      padding: 26px 28px 34px;
+      border-radius: 30px;
+      background: linear-gradient(145deg, rgba(30, 48, 74, 0.58), rgba(15, 23, 42, 0.72));
+      border: 1.5px solid rgba(148, 163, 184, 0.34);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     }
 
-    .contact-links {
+    .dev-contact-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #1994d6;
+      text-align: right;
+      margin-bottom: 24px;
+    }
+
+    .dev-tiles-row {
       display: flex;
       justify-content: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-top: 16px;
+      align-items: center;
+      gap: 22px;
+      direction: ltr;
     }
 
-    .contact-pill {
+    .dev-glass-tile {
+      width: 84px;
+      height: 84px;
+      border-radius: 24px;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 10px 20px;
-      border-radius: 14px;
+      justify-content: center;
       text-decoration: none;
-      color: var(--text);
-      font-weight: 700;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
-      transition: background 0.2s ease;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .contact-pill.wa {
-      border-color: rgba(16, 185, 129, 0.45);
-      background: rgba(16, 185, 129, 0.14);
+    .dev-glass-tile:hover {
+      transform: translateY(-3px) scale(1.03);
     }
 
-    .contact-pill.ig {
-      border-color: rgba(236, 72, 153, 0.45);
-      background: rgba(236, 72, 153, 0.14);
+    .dev-glass-tile.whatsapp {
+      background: linear-gradient(145deg, rgba(34, 197, 94, 0.20), rgba(255, 255, 255, 0.06));
+      border: 1.5px solid rgba(74, 222, 128, 0.45);
+      box-shadow: 0 12px 28px rgba(22, 163, 74, 0.18);
+    }
+
+    .dev-glass-tile.instagram {
+      background: linear-gradient(145deg, rgba(236, 72, 153, 0.20), rgba(249, 115, 22, 0.10));
+      border: 1.5px solid rgba(244, 114, 182, 0.45);
+      box-shadow: 0 12px 28px rgba(236, 72, 153, 0.18);
+    }
+
+    .wa-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #16a34a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ig-squircle {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     footer {
@@ -286,11 +337,6 @@
       color: var(--muted);
       font-size: 0.88rem;
       margin-top: 36px;
-    }
-
-    footer a {
-      color: #7dd3fc;
-      text-decoration: none;
     }
   </style>
 </head>
@@ -306,54 +352,58 @@
       <div class="badges">
         <span class="badge version" id="version-badge">الإصدار v1.0.0</span>
         <span class="badge">أندرويد 7.0 فأعلى</span>
-        <span class="badge">Kotlin &amp; Jetpack Compose</span>
-        <span class="badge" id="size-badge">ملف APK جاهز للتثبيت</span>
+        <span class="badge">الحجم: 49.6 MB</span>
       </div>
 
       <div class="actions">
         <a id="direct-download-btn"
-           href="https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk"
-           class="btn btn-primary">
+           href="Aswaqi-Markets.apk"
+           download="Aswaqi-Markets.apk"
+           class="btn-primary">
           ⬇ تحميل مباشر (APK)
-        </a>
-        <a href="https://github.com/k9rde/Markets/releases" class="btn btn-secondary">
-          📦 كل الإصدارات على GitHub
-        </a>
-        <a href="https://github.com/k9rde/Markets" class="btn btn-secondary">
-          💻 صفحة الكود المصدري
         </a>
       </div>
 
-      <p class="meta-note" id="release-note">
-        يتم التحميل مباشرة من أحدث إصدار رسمي على GitHub Releases بدون أي روابط وسيطة.
+      <p class="meta-note">
+        تحميل مباشر وفوري لملف التطبيق على جهازك بدون أي روابط وسيطة.
       </p>
     </section>
 
     <h2 class="section-title">نظرة على واجهات ومميزات التطبيق</h2>
-    <section class="bento-grid">
-      <article class="glass-card feature-card">
-        <img src="images/bento_home_departments.jpg" alt="الأقسام التفاعلية في الرئيسية" />
-        <h3>الأقسام التفاعلية في الرئيسية</h3>
-        <p>اضغط على أي قسم لعرض جميع منتجاته فوراً أسفل شريط الأقسام مع أزرار الزيادة والنقصان السريعة.</p>
-      </article>
+    <section class="glass-card unified-showcase">
+      <div class="bento-collage">
+        <div class="bento-item tall-right">
+          <img src="images/bento_expiry_radar.jpg" alt="رادار الصلاحية وتنبيهات الانتهاء" />
+          <div class="bento-caption">
+            <h3>رادار الصلاحية</h3>
+            <p>تحذير مبكر قبل ١٤ يوماً وإنذار أخير قبل ٧ أيام من الانتهاء.</p>
+          </div>
+        </div>
 
-      <article class="glass-card feature-card">
-        <img src="images/bento_debts_fx.jpg" alt="سعر الصرف العراقي والديون والأرباح" />
-        <h3>الديون والأرباح وسعر الصرف اليومي</h3>
-        <p>تذكير واتساب بديون الزبائن بضغطة زر، حساب صافي الربح، وتحديث تلقائي لسعر صرف الدولار والـ ١٠٠ دولار.</p>
-      </article>
+        <div class="bento-item wide-top">
+          <img src="images/bento_home_departments.jpg" alt="الأقسام التفاعلية في الرئيسية" />
+          <div class="bento-caption">
+            <h3>الأقسام التفاعلية في الرئيسية</h3>
+            <p>اضغط على أي قسم لعرض جميع منتجاته فوراً مع أزرار الزيادة والنقصان.</p>
+          </div>
+        </div>
 
-      <article class="glass-card feature-card">
-        <img src="images/bento_expiry_radar.jpg" alt="رادار الصلاحية وتنبيهات الانتهاء" />
-        <h3>رادار الصلاحية على مرحلتين</h3>
-        <p>تحذير مبكر قبل ١٤ يوماً وإنذار أخير عاجل قبل ٧ أيام من انتهاء الصلاحية مع إشعارات على الجهاز.</p>
-      </article>
+        <div class="bento-item wide-bottom">
+          <img src="images/bento_debts_fx.jpg" alt="الديون والأرباح وسعر الصرف العراقي" />
+          <div class="bento-caption">
+            <h3>الديون والأرباح وسعر الصرف</h3>
+            <p>تذكير واتساب بضغطة زر، صافي الربح، وتحديث يومي لسعر صرف الدولار.</p>
+          </div>
+        </div>
 
-      <article class="glass-card feature-card">
-        <img src="images/bento_barcode_scanner.jpg" alt="ماسح الباركود وتتبع الدفعات" />
-        <h3>ماسح الباركود وتتبع الدفعات (FEFO)</h3>
-        <p>مسح فوري بالكاميرا والفلاش للإضافة والجرد مع ترتيب الدفعات حسب الأقرب للانتهاء.</p>
-      </article>
+        <div class="bento-item tall-left">
+          <img src="images/bento_barcode_scanner.jpg" alt="ماسح الباركود وتتبع الدفعات" />
+          <div class="bento-caption">
+            <h3>الباركود والدفعات (FEFO)</h3>
+            <p>مسح فوري بالكاميرا والفلاش مع تمييز الدفعة الأقرب انتهاءً.</p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <h2 class="section-title">طريقة التثبيت على هاتفك</h2>
@@ -375,41 +425,42 @@
       </div>
     </section>
 
-    <section class="glass-card contact-card">
-      <h2>للتواصل مع المطور</h2>
-      <p class="meta-note">للدعم الفني، الاقتراحات، أو طلب نسخ مخصصة لمحلك التجاري</p>
-      <div class="contact-links">
-        <a href="https://wa.me/9647746088000" class="contact-pill wa" target="_blank" rel="noopener">
-          واتساب: 9647746088000+
+    <section class="dev-contact-card">
+      <div class="dev-contact-title">للتواصل مع المطور</div>
+      <div class="dev-tiles-row">
+        <a href="https://wa.me/9647746088000"
+           class="dev-glass-tile whatsapp"
+           target="_blank"
+           rel="noopener"
+           aria-label="تواصل عبر واتساب"
+           title="واتساب: +9647746088000">
+          <span class="wa-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.33.16 11.9c0 2.1.55 4.15 1.59 5.95L0 24l6.33-1.66a11.87 11.87 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42ZM12.07 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 6.99c0 5.46-4.44 9.89-9.88 9.89Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z" fill="#ffffff"/>
+            </svg>
+          </span>
         </a>
-        <a href="https://www.instagram.com/k9rde" class="contact-pill ig" target="_blank" rel="noopener">
-          إنستغرام: @k9rde
+
+        <a href="https://www.instagram.com/k9rde"
+           class="dev-glass-tile instagram"
+           target="_blank"
+           rel="noopener"
+           aria-label="تواصل عبر إنستغرام"
+           title="إنستغرام: @k9rde">
+          <span class="ig-squircle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" stroke="#ffffff" stroke-width="2.1"/>
+              <circle cx="12" cy="12" r="4.1" stroke="#ffffff" stroke-width="2.1"/>
+              <circle cx="17.3" cy="6.7" r="1.3" fill="#ffffff"/>
+            </svg>
+          </span>
         </a>
       </div>
     </section>
 
     <footer>
-      أسواقي — Markets © 2026 • مرخّص برخصة <a href="https://github.com/k9rde/Markets/blob/main/LICENSE">MIT</a>
+      أسواقي — Markets © 2026
     </footer>
   </div>
-
-  <script>
-    (async function loadLatestRelease() {
-      try {
-        const res = await fetch('https://api.github.com/repos/k9rde/Markets/releases/latest');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.tag_name) {
-          document.getElementById('version-badge').textContent = 'الإصدار ' + data.tag_name;
-        }
-        const apk = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
-        if (apk) {
-          document.getElementById('direct-download-btn').href = apk.browser_download_url;
-          const mb = (apk.size / (1024 * 1024)).toFixed(1);
-          document.getElementById('size-badge').textContent = 'الحجم: ' + mb + ' MB';
-        }
-      } catch (_) {}
-    })();
-  </script>
 </body>
 </html>
