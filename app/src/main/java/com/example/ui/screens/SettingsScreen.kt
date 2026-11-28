@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,12 +74,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -1080,6 +1093,79 @@ fun SettingsScreen(
                 )
             }
         }
+
+        // 6. Developer Contact Card (Instagram + WhatsApp)
+        item(key = "settings_group_developer_contact") {
+            val contactTitleColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+            LiquidGlassPanel(
+                cornerRadius = 26.dp,
+                tintColor = contactTitleColor,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "للتواصل مع المطور",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = contactTitleColor
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DeveloperContactGlassTile(
+                            contentDescription = "تواصل عبر إنستغرام k9rde",
+                            glowColors = listOf(
+                                Color(0xFFF59E0B),
+                                Color(0xFFEC4899),
+                                Color(0xFF8B5CF6)
+                            ),
+                            isDark = isDark,
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://www.instagram.com/k9rde")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                }
+                            },
+                            modifier = Modifier.testTag("developer_instagram_button")
+                        ) {
+                            InstagramGlyph(modifier = Modifier.size(44.dp))
+                        }
+
+                        DeveloperContactGlassTile(
+                            contentDescription = "تواصل عبر واتساب +9647746088000",
+                            glowColors = listOf(
+                                Color(0xFF22C55E),
+                                Color(0xFF10B981)
+                            ),
+                            isDark = isDark,
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://wa.me/9647746088000")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                }
+                            },
+                            modifier = Modifier.testTag("developer_whatsapp_button")
+                        ) {
+                            WhatsAppGlyph(modifier = Modifier.size(44.dp))
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showEditNameDialog) {
@@ -1427,5 +1513,166 @@ private fun SettingsActionRow(
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun DeveloperContactGlassTile(
+    contentDescription: String,
+    glowColors: List<Color>,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconContent: @Composable () -> Unit
+) {
+    val tileShape = RoundedCornerShape(22.dp)
+    val bgBrush = Brush.linearGradient(
+        colors = glowColors.map { it.copy(alpha = if (isDark) 0.24f else 0.16f) }
+    )
+    val borderBrush = Brush.linearGradient(
+        colors = glowColors.map { it.copy(alpha = if (isDark) 0.55f else 0.45f) }
+    )
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        shape = tileShape,
+        modifier = modifier
+            .size(84.dp)
+            .minimumInteractiveComponentSize()
+            .semantics { semanticsContentDescription = contentDescription }
+            .clip(tileShape)
+            .background(bgBrush, tileShape)
+            .border(1.2.dp, borderBrush, tileShape)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            iconContent()
+        }
+    }
+}
+
+@Composable
+private fun InstagramGlyph(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val corner = w * 0.28f
+
+        // Classic Instagram vibrant rounded square
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFFFCAF45),
+                    Color(0xFFF77737),
+                    Color(0xFFE1306C),
+                    Color(0xFFC13584),
+                    Color(0xFF833AB4)
+                ),
+                start = Offset(0f, h),
+                end = Offset(w, 0f)
+            ),
+            topLeft = Offset.Zero,
+            size = Size(w, h),
+            cornerRadius = CornerRadius(corner, corner)
+        )
+
+        val strokeWidth = w * 0.085f
+        val innerPadding = w * 0.19f
+        val innerSize = w - (innerPadding * 2f)
+        val innerCorner = innerSize * 0.28f
+
+        // White rounded camera frame
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(innerPadding, innerPadding),
+            size = Size(innerSize, innerSize),
+            cornerRadius = CornerRadius(innerCorner, innerCorner),
+            style = Stroke(width = strokeWidth)
+        )
+
+        // White center lens circle
+        drawCircle(
+            color = Color.White,
+            radius = w * 0.165f,
+            center = Offset(w / 2f, h / 2f),
+            style = Stroke(width = strokeWidth)
+        )
+
+        // White flash dot
+        drawCircle(
+            color = Color.White,
+            radius = w * 0.048f,
+            center = Offset(w * 0.685f, h * 0.315f)
+        )
+    }
+}
+
+@Composable
+private fun WhatsAppGlyph(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+
+        // WhatsApp green circle badge
+        drawCircle(
+            color = Color(0xFF25D366),
+            radius = w * 0.50f,
+            center = Offset(cx, cy)
+        )
+
+        val strokeW = w * 0.072f
+        // White speech bubble outline + bottom-left tail
+        val bubbleR = w * 0.27f
+        drawArc(
+            color = Color.White,
+            startAngle = 148f,
+            sweepAngle = 315f,
+            useCenter = false,
+            topLeft = Offset(cx - bubbleR, cy - bubbleR),
+            size = Size(bubbleR * 2f, bubbleR * 2f),
+            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+        )
+
+        val tailPath = Path().apply {
+            moveTo(cx - bubbleR * 0.85f, cy + bubbleR * 0.52f)
+            lineTo(cx - bubbleR * 1.05f, cy + bubbleR * 1.02f)
+            lineTo(cx - bubbleR * 0.45f, cy + bubbleR * 0.85f)
+        }
+        drawPath(
+            path = tailPath,
+            color = Color.White,
+            style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        // Crisp white phone receiver arc inside bubble
+        val phonePath = Path().apply {
+            moveTo(w * 0.38f, h * 0.37f)
+            cubicTo(
+                w * 0.35f, h * 0.45f,
+                w * 0.44f, h * 0.58f,
+                w * 0.56f, h * 0.63f
+            )
+            lineTo(w * 0.62f, h * 0.57f)
+            lineTo(w * 0.65f, h * 0.61f)
+            cubicTo(
+                w * 0.61f, h * 0.68f,
+                w * 0.48f, h * 0.67f,
+                w * 0.39f, h * 0.57f
+            )
+            cubicTo(
+                w * 0.31f, h * 0.48f,
+                w * 0.32f, h * 0.39f,
+                w * 0.38f, h * 0.37f
+            )
+            close()
+        }
+        drawPath(
+            path = phonePath,
+            color = Color.White
+        )
     }
 }
