@@ -352,13 +352,12 @@
       <div class="badges">
         <span class="badge version" id="version-badge">الإصدار v1.0.0</span>
         <span class="badge">أندرويد 7.0 فأعلى</span>
-        <span class="badge">الحجم: 49.6 MB</span>
+        <span class="badge" id="size-badge">ملف APK جاهز للتثبيت</span>
       </div>
 
       <div class="actions">
         <a id="direct-download-btn"
-           href="Aswaqi-Markets.apk"
-           download="Aswaqi-Markets.apk"
+           href="https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk"
            class="btn-primary">
           ⬇ تحميل مباشر (APK)
         </a>
@@ -462,5 +461,24 @@
       أسواقي — Markets © 2026
     </footer>
   </div>
+
+  <script>
+    (async function loadLatestRelease() {
+      try {
+        const res = await fetch('https://api.github.com/repos/k9rde/Markets/releases/latest');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.tag_name) {
+          document.getElementById('version-badge').textContent = 'الإصدار ' + data.tag_name;
+        }
+        const apk = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
+        if (apk) {
+          document.getElementById('direct-download-btn').href = apk.browser_download_url;
+          const mb = (apk.size / (1024 * 1024)).toFixed(1);
+          document.getElementById('size-badge').textContent = 'الحجم: ' + mb + ' MB';
+        }
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>

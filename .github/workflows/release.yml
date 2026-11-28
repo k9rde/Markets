@@ -83,25 +83,15 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build Android APK
-        id: build_apk
         if: steps.meta.outputs.SHOULD_RUN == 'true'
-        continue-on-error: true
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK for Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           mkdir -p release-assets
-          if ls app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
-            cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
-            cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
-          elif [ -f docs/Aswaqi-Markets.apk ]; then
-            cp docs/Aswaqi-Markets.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
-            cp docs/Aswaqi-Markets.apk "release-assets/Aswaqi-Markets.apk"
-          else
-            echo "No APK file found to publish."
-            exit 1
-          fi
+          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
+          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
 
       - name: Create GitHub Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'
