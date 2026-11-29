@@ -715,8 +715,6 @@ fun MainAppScaffold(
                                     settings = settings,
                                     summary = summary,
                                     debtSummary = debtSummary,
-                                    expenseSummary = expenseSummary,
-                                    netEstimatedProfit = netEstimatedProfit,
                                     itemsState = itemsState,
                                     isSyncingFx = isSyncingFx,
                                     onSignOut = {

@@ -89,7 +89,6 @@ import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import com.example.notifications.ExpiryNotificationHelper
 import com.example.ui.DebtSummary
-import com.example.ui.ExpenseSummary
 import com.example.ui.InventoryFilter
 import com.example.ui.MainTab
 import com.example.ui.StoreSummary
@@ -105,8 +104,6 @@ fun DashboardScreen(
     settings: AppSettings,
     summary: StoreSummary,
     debtSummary: DebtSummary,
-    expenseSummary: ExpenseSummary,
-    netEstimatedProfit: Double,
     itemsState: UiState<List<InventoryItem>>,
     isSyncingFx: Boolean,
     onSignOut: () -> Unit,
@@ -597,74 +594,6 @@ fun DashboardScreen(
                                         color = if (debtSummary.totalPayable > 0) alertColors.finalWarning1WeekContent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        // Net Profit & Operating Expenses Bento Bar
-                        val netPositive = netEstimatedProfit >= 0.0
-                        val netColor = if (netPositive) alertColors.safeContent else alertColors.expiredContent
-                        LiquidGlassPanel(
-                            cornerRadius = 15.dp,
-                            tintColor = netColor,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onOpenExpenses)
-                                .testTag("dashboard_profit_card")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(netColor.copy(alpha = 0.16f))
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.ReceiptLong,
-                                            contentDescription = null,
-                                            tint = netColor,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "صافي الربح بعد المصروفات",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "${formatNumber(netEstimatedProfit)} ${settings.currencySymbol}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = netColor
-                                        )
-                                    }
-                                }
-
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "المصروفات (${expenseSummary.totalCount})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "${formatNumber(expenseSummary.totalExpenses)} ${settings.currencySymbol}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = alertColors.finalWarning1WeekContent
                                     )
                                 }
                             }
