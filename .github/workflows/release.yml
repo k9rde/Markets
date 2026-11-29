@@ -31,23 +31,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
-            echo "TAG=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
-            echo "TITLE=${{ inputs.release_name }}" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
-            echo "TAG=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "TITLE=أسواقي — Markets ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          else
-            if gh release view v1.0.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
-              echo "SHOULD_RUN=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
-              echo "TAG=v1.0.0" >> "$GITHUB_OUTPUT"
-              echo "TITLE=أسواقي — Markets v1.0.0" >> "$GITHUB_OUTPUT"
-            fi
-          fi
+          echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
+          echo "TAG=v1.1.0" >> "$GITHUB_OUTPUT"
+          echo "TITLE=أسواقي — Markets v1.1.0" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
         if: steps.meta.outputs.SHOULD_RUN == 'true'
