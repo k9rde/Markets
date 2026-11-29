@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -93,6 +94,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -290,29 +292,102 @@ fun LiquidGlassChip(
         onClick = onClick,
         color = bgColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(11.dp),
         border = BorderStroke(1.dp, borderColor),
-        modifier = modifier.height(34.dp)
+        modifier = modifier.height(30.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+fun CompactFormField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    inputModifier: Modifier = Modifier,
+    placeholder: String = "",
+    singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else 2,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    val isDark = isAppInDarkSurface()
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.52f else 0.78f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (leadingIcon != null) {
+                leadingIcon()
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (value.isEmpty() && placeholder.isNotEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = singleLine,
+                        maxLines = maxLines,
+                        keyboardOptions = keyboardOptions,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = inputModifier.fillMaxWidth()
+                    )
+                }
+            }
+            if (trailingIcon != null) {
+                trailingIcon()
+            }
         }
     }
 }
@@ -339,24 +414,25 @@ fun ExpiryStatusBadge(status: ExpiryStatus, modifier: Modifier = Modifier) {
     }
     Surface(
         color = containerColor.copy(alpha = 0.86f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(9.dp),
         border = BorderStroke(1.dp, contentColor.copy(alpha = 0.28f)),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = status.alertHeadline,
                 tint = contentColor,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(12.dp)
             )
             Text(
                 text = status.badgeText,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -392,47 +468,49 @@ fun ProductItemCard(
     val tint = if (expiryStatus.level == ExpiryAlertLevel.SAFE) null else accentColor
 
     LiquidGlassPanel(
-        cornerRadius = 22.dp,
+        cornerRadius = 16.dp,
         tintColor = tint,
         modifier = modifier
             .fillMaxWidth()
             .testTag("product_card_${item.id}")
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            // Row 1: Category Icon + Title + Subtitle + Edit / Delete
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                     ) {
                         Icon(
                             imageVector = categoryIcon(item.categoryEnum()),
                             contentDescription = item.categoryEnum().arabicLabel,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = item.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -441,189 +519,7 @@ fun ProductItemCard(
                                 if (item.barcode.isNotBlank()) append(" • ${item.barcode}")
                                 if (item.batchNumber.isNotBlank()) append(" • دفعة ${item.batchNumber}")
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("edit_item_${item.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "تعديل الصنف",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { showDeleteConfirm = true },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("delete_item_${item.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.DeleteOutline,
-                            contentDescription = "حذف الصنف",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                ExpiryStatusBadge(status = expiryStatus)
-                if (item.lowStock()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = "نقص مخزون (≤ ${item.minStock})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-                if (batchMeta != null && batchMeta.totalBatches > 1) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = "دفعات: ${batchMeta.totalBatches} • إجمالي: ${batchMeta.totalGroupQuantity}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-                if (batchMeta?.isEarliestFefoBatch == true) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = "أولوية البيع FEFO",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "تاريخ الإنتاج",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = ExpiryEvaluator.formatDate(item.productionDateMillis),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "تاريخ الانتهاء",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = ExpiryEvaluator.formatDate(item.expirationDateMillis),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1.1f),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text(
-                            text = "البيع / التكلفة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${formatNumber(item.sellingPrice)} / ${formatNumber(item.costPrice)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "الرصيد: ${item.quantity} ${item.unit}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    val profit = item.profitPerUnit()
-                    val subtitleParts = buildList {
-                        if (item.supplierName.isNotBlank()) add("المورد: ${item.supplierName}")
-                        if (item.sellingPrice > 0 && item.costPrice > 0) {
-                            add("ربح الوحدة: ${formatNumber(profit)} $currencySymbol")
-                        }
-                    }
-                    if (subtitleParts.isNotEmpty()) {
-                        Text(
-                            text = subtitleParts.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -633,64 +529,235 @@ fun ProductItemCard(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        onClick = onEdit,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .testTag("edit_item_${item.id}")
                     ) {
-                        IconButton(
-                            onClick = { if (item.quantity > 0L) onQuickDelta(-1L) },
-                            enabled = item.quantity > 0L,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("dec_qty_${item.id}")
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Remove,
-                                contentDescription = "سحب وحدة واحدة",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "تعديل الصنف",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        onClick = { showDeleteConfirm = true },
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .testTag("delete_item_${item.id}")
                     ) {
-                        IconButton(
-                            onClick = { onQuickDelta(1L) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("inc_qty_${item.id}")
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = "توريد وحدة واحدة",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = "حذف الصنف",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                 }
             }
 
-            if (onAddBatch != null) {
-                OutlinedButton(
-                    onClick = onAddBatch,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+            // Row 2: Compact Expiry + Dates + Selling/Cost Price Strip
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("add_batch_${item.id}")
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("إضافة دفعة جديدة بنفس الصنف")
+                    ExpiryStatusBadge(status = expiryStatus)
+                    Text(
+                        text = "${ExpiryEvaluator.formatDate(item.productionDateMillis)} ← ${ExpiryEvaluator.formatDate(item.expirationDateMillis)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    Text(
+                        text = "${formatNumber(item.sellingPrice)} / ${formatNumber(item.costPrice)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Extra status micro-pills only when active
+            if (item.lowStock() || (batchMeta != null && batchMeta.totalBatches > 1) || batchMeta?.isEarliestFefoBatch == true) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (item.lowStock()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(7.dp)
+                        ) {
+                            Text(
+                                text = "نقص (≤ ${item.minStock})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    if (batchMeta != null && batchMeta.totalBatches > 1) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f),
+                            shape = RoundedCornerShape(7.dp)
+                        ) {
+                            Text(
+                                text = "${batchMeta.totalBatches} دفعات • إجمالي ${batchMeta.totalGroupQuantity}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    if (batchMeta?.isEarliestFefoBatch == true) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(7.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                        ) {
+                            Text(
+                                text = "أولوية FEFO",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Row 3: Quantity + Quick +/- Controls + Compact Add Batch Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "الرصيد: ${item.quantity} ${item.unit}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    val profit = item.profitPerUnit()
+                    val subtitleParts = buildList {
+                        if (item.supplierName.isNotBlank()) add(item.supplierName)
+                        if (item.sellingPrice > 0 && item.costPrice > 0) {
+                            add("ربح: ${formatNumber(profit)} $currencySymbol")
+                        }
+                    }
+                    if (subtitleParts.isNotEmpty()) {
+                        Text(
+                            text = subtitleParts.joinToString(" • "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (onAddBatch != null) {
+                        Surface(
+                            onClick = onAddBatch,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .testTag("add_batch_${item.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "دفعة",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { if (item.quantity > 0L) onQuickDelta(-1L) },
+                        enabled = item.quantity > 0L,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("dec_qty_${item.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = "سحب وحدة واحدة",
+                                tint = if (item.quantity > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { onQuickDelta(1L) },
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("inc_qty_${item.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "توريد وحدة واحدة",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -792,49 +859,49 @@ fun AddEditProductSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 14.dp)
+                .padding(bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.LocalGroceryStore,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
                 )
                 Text(
                     text = if (existingItem == null) "إضافة منتج / دفعة جديدة" else "تعديل بيانات المنتج",
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             if (templateBannerText != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = templateBannerText ?: "",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = name,
                 onValueChange = { if (it.length <= 120) name = it; validationError = null },
-                label = { Text("اسم المنتج *") },
-                placeholder = { Text("مثال: حليب طازج كامل الدسم ١ لتر") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("product_name_input")
+                label = "اسم المنتج *",
+                placeholder = "مثال: حليب طازج كامل الدسم ١ لتر",
+                modifier = Modifier.fillMaxWidth(),
+                inputModifier = Modifier.testTag("product_name_input")
             )
 
             Row(
@@ -842,46 +909,59 @@ fun AddEditProductSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                CompactFormField(
                     value = barcode,
                     onValueChange = { if (it.length <= 64) barcode = it },
-                    label = { Text("الباركود / SKU") },
-                    leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
+                    label = "الباركود / SKU",
+                    placeholder = "اختياري",
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.QrCode2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     trailingIcon = {
-                        IconButton(
+                        Surface(
                             onClick = { showBarcodeScanner = true },
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .size(30.dp)
                                 .testTag("product_scan_barcode_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.QrCodeScanner,
-                                contentDescription = "مسح الباركود بالكاميرا",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.QrCodeScanner,
+                                    contentDescription = "مسح الباركود بالكاميرا",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     },
-                    singleLine = true,
-                    modifier = Modifier.weight(1.1f)
+                    modifier = Modifier.weight(1.25f)
                 )
-                OutlinedTextField(
+                CompactFormField(
                     value = batchNumber,
                     onValueChange = { if (it.length <= 64) batchNumber = it },
-                    label = { Text("رقم الدفعة") },
-                    singleLine = true,
+                    label = "رقم الدفعة",
+                    placeholder = "اختياري",
                     modifier = Modifier.weight(0.75f)
                 )
             }
 
             Text(
-                text = "القسم والتصنيف",
-                style = MaterialTheme.typography.titleSmall
+                text = "القسم والوحدة",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ProductCategory.entries.forEach { cat ->
                     LiquidGlassChip(
@@ -893,13 +973,11 @@ fun AddEditProductSheet(
                 }
             }
 
-            Text(
-                text = "الوحدة",
-                style = MaterialTheme.typography.titleSmall
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 unitPresets.forEach { preset ->
                     LiquidGlassChip(
@@ -912,9 +990,9 @@ fun AddEditProductSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                CompactFormField(
                     value = quantityText,
                     onValueChange = { input ->
                         NumberInputUtils.filterIntegerInput(input, maxLength = 7)?.let { clean ->
@@ -922,14 +1000,12 @@ fun AddEditProductSheet(
                             validationError = null
                         }
                     },
-                    label = { Text("الكمية الحالية *") },
+                    label = "الكمية الحالية *",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("product_qty_input")
+                    modifier = Modifier.weight(1f),
+                    inputModifier = Modifier.testTag("product_qty_input")
                 )
-                OutlinedTextField(
+                CompactFormField(
                     value = minStockText,
                     onValueChange = { input ->
                         NumberInputUtils.filterIntegerInput(input, maxLength = 7)?.let { clean ->
@@ -937,39 +1013,38 @@ fun AddEditProductSheet(
                             validationError = null
                         }
                     },
-                    label = { Text("حد التنبيه للنقص *") },
+                    label = "حد التنبيه للنقص *",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                CompactFormField(
                     value = costPriceText,
                     onValueChange = { input ->
                         NumberInputUtils.filterDecimalInput(input, maxLength = 10)?.let { clean ->
                             costPriceText = clean
                         }
                     },
-                    label = { Text("سعر التكلفة ($currencySymbol)") },
+                    label = "التكلفة ($currencySymbol)",
+                    placeholder = "0",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                CompactFormField(
                     value = sellingPriceText,
                     onValueChange = { input ->
                         NumberInputUtils.filterDecimalInput(input, maxLength = 10)?.let { clean ->
                             sellingPriceText = clean
                         }
                     },
-                    label = { Text("سعر البيع ($currencySymbol)") },
+                    label = "سعر البيع ($currencySymbol)",
+                    placeholder = "0",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -986,33 +1061,33 @@ fun AddEditProductSheet(
                     } else {
                         MaterialTheme.colorScheme.errorContainer
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
                                 tint = if (isProfit) LocalAlertColors.current.safeContent else MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "الربح المتوقع للوحدة: ${formatNumber(unitProfit)} $currencySymbol",
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "ربح الوحدة: ${formatNumber(unitProfit)} $currencySymbol",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = if (isProfit) LocalAlertColors.current.safeContent else MaterialTheme.colorScheme.error
                             )
                         }
                         Text(
                             text = "${formatNumber(marginPct)}%",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isProfit) LocalAlertColors.current.safeContent else MaterialTheme.colorScheme.error
                         )
@@ -1020,52 +1095,67 @@ fun AddEditProductSheet(
                 }
             }
 
-            HorizontalDivider()
-
-            Text(
-                text = "تواريخ الإنتاج والصلاحية *",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "تواريخ الإنتاج والصلاحية *",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                val previewStatus = remember(expirationDateMillis, earlyWarningDays, finalWarningDays) {
+                    ExpiryEvaluator.evaluate(
+                        expirationDateMillis = expirationDateMillis,
+                        earlyWarningDays = earlyWarningDays,
+                        finalWarningDays = finalWarningDays
+                    )
+                }
+                ExpiryStatusBadge(status = previewStatus)
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = { showProdDatePicker = true },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(44.dp)
                         .testTag("pick_production_date_button")
                 ) {
-                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
                     Column {
                         Text("الإنتاج", style = MaterialTheme.typography.labelSmall)
                         Text(
                             ExpiryEvaluator.formatDate(productionDateMillis),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
                 OutlinedButton(
                     onClick = { showExpDatePicker = true },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(44.dp)
                         .testTag("pick_expiration_date_button")
                 ) {
-                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
                     Column {
                         Text("الانتهاء", style = MaterialTheme.typography.labelSmall)
                         Text(
                             ExpiryEvaluator.formatDate(expirationDateMillis),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -1075,7 +1165,7 @@ fun AddEditProductSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val presets = listOf(
                     "$finalWarningDays أيام" to finalWarningDays.toInt(),
@@ -1086,7 +1176,7 @@ fun AddEditProductSheet(
                     "سنة" to 365
                 )
                 presets.forEach { (label, days) ->
-                    FilterChip(
+                    LiquidGlassChip(
                         selected = false,
                         onClick = {
                             val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
@@ -1096,47 +1186,42 @@ fun AddEditProductSheet(
                             expirationDateMillis = ExpiryEvaluator.normalizeToUtcMidnight(cal.timeInMillis)
                             validationError = null
                         },
-                        label = { Text("+ $label") }
+                        label = "+ $label"
                     )
                 }
             }
 
-            val previewStatus = remember(expirationDateMillis, earlyWarningDays, finalWarningDays) {
-                ExpiryEvaluator.evaluate(
-                    expirationDateMillis = expirationDateMillis,
-                    earlyWarningDays = earlyWarningDays,
-                    finalWarningDays = finalWarningDays
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CompactFormField(
+                    value = supplierName,
+                    onValueChange = { if (it.length <= 100) supplierName = it },
+                    label = "المورد / الشركة",
+                    placeholder = "اختياري",
+                    modifier = Modifier.weight(1f)
+                )
+                CompactFormField(
+                    value = notes,
+                    onValueChange = { if (it.length <= 300) notes = it },
+                    label = "ملاحظات",
+                    placeholder = "اختياري",
+                    modifier = Modifier.weight(1f)
                 )
             }
-            ExpiryStatusBadge(status = previewStatus)
-
-            OutlinedTextField(
-                value = supplierName,
-                onValueChange = { if (it.length <= 100) supplierName = it },
-                label = { Text("اسم المورد / الشركة") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { if (it.length <= 300) notes = it },
-                label = { Text("ملاحظات التخزين أو الرف") },
-                maxLines = 2,
-                modifier = Modifier.fillMaxWidth()
-            )
 
             if (validationError != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = validationError ?: "",
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(10.dp)
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(8.dp)
                     )
                 }
             }
@@ -1180,15 +1265,15 @@ fun AddEditProductSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
                     .testTag("save_product_button")
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )

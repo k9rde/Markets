@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -127,18 +129,18 @@ fun ExpensesScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             // Net Profit Liquid Glass Hero Card
             LiquidGlassPanel(
-                cornerRadius = 20.dp,
+                cornerRadius = 15.dp,
                 tintColor = netAccent,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -148,27 +150,27 @@ fun ExpensesScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "صافي الربح التقديري بعد المصروفات",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = "${formatNumber(netProfit)} $currencySymbol",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = netAccent
                             )
                         }
                         Surface(
                             color = netAccent.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(11.dp)
+                            shape = RoundedCornerShape(9.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
                                 tint = netAccent,
                                 modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(18.dp)
+                                    .padding(6.dp)
+                                    .size(16.dp)
                             )
                         }
                     }
@@ -187,7 +189,7 @@ fun ExpensesScreen(
                             )
                             Text(
                                 text = "${formatNumber(grossProfit)} $currencySymbol",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = alertColors.safeContent
                             )
@@ -200,7 +202,7 @@ fun ExpensesScreen(
                             )
                             Text(
                                 text = "${formatNumber(expenseSummary.totalExpenses)} $currencySymbol",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = alertColors.finalWarning1WeekContent
                             )
@@ -212,39 +214,41 @@ fun ExpensesScreen(
             // Search + Share Report Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidGlassPanel(
-                    cornerRadius = 16.dp,
+                    cornerRadius = 14.dp,
                     modifier = Modifier.weight(1f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
                                 Text(
                                     text = "ابحث في المصروفات أو الملاحظات...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = onSearchChange,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -254,16 +258,20 @@ fun ExpensesScreen(
                             )
                         }
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(
+                            Surface(
                                 onClick = { onSearchChange("") },
-                                modifier = Modifier.size(28.dp)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(7.dp),
+                                modifier = Modifier.size(24.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Clear,
-                                    contentDescription = "مسح البحث",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "مسح البحث",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -272,10 +280,10 @@ fun ExpensesScreen(
                 val allExpenses = (expensesState as? UiState.Success)?.data.orEmpty()
                 if (allExpenses.isNotEmpty()) {
                     LiquidGlassPanel(
-                        cornerRadius = 14.dp,
+                        cornerRadius = 12.dp,
                         tintColor = MaterialTheme.colorScheme.primary
                     ) {
-                        IconButton(
+                        Surface(
                             onClick = {
                                 val report = ReportExporter.buildExpensesProfitReport(
                                     storeName = storeName,
@@ -291,16 +299,19 @@ fun ExpensesScreen(
                                     report
                                 )
                             },
+                            color = Color.Transparent,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(34.dp)
                                 .testTag("share_expenses_report")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = "مشاركة تقرير المصروفات والأرباح",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "مشاركة تقرير المصروفات والأرباح",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -311,7 +322,7 @@ fun ExpensesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 LiquidGlassChip(
                     selected = selectedCategory == null,
@@ -410,8 +421,8 @@ fun ExpensesScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 86.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         items(filteredExpenses, key = { it.id }) { expense ->
                             ExpenseItemCard(
@@ -441,72 +452,100 @@ private fun ExpenseItemCard(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LiquidGlassPanel(
-        cornerRadius = 20.dp,
+        cornerRadius = 15.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("expense_card_${expense.id}")
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(alertColors.finalWarning1WeekContent.copy(alpha = 0.14f))
+                        .border(
+                            1.dp,
+                            alertColors.finalWarning1WeekContent.copy(alpha = 0.25f),
+                            RoundedCornerShape(8.dp)
+                        )
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(alertColors.finalWarning1WeekContent.copy(alpha = 0.14f))
-                            .border(
-                                1.dp,
-                                alertColors.finalWarning1WeekContent.copy(alpha = 0.25f),
-                                RoundedCornerShape(10.dp)
-                            )
-                    ) {
+                    Icon(
+                        imageVector = expenseCategoryIcon(expense.categoryEnum()),
+                        contentDescription = expense.categoryEnum().arabicLabel,
+                        tint = alertColors.finalWarning1WeekContent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = expense.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${expense.categoryEnum().arabicLabel} • ${ExpiryEvaluator.formatDate(expense.expenseDateMillis)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    color = alertColors.finalWarning1WeekContent.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "${formatNumber(expense.amount)} $currencySymbol",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = alertColors.finalWarning1WeekContent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Surface(
+                    onClick = onEdit,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .testTag("edit_expense_${expense.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = expenseCategoryIcon(expense.categoryEnum()),
-                            contentDescription = expense.categoryEnum().arabicLabel,
-                            tint = alertColors.finalWarning1WeekContent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = expense.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${expense.categoryEnum().arabicLabel} • ${ExpiryEvaluator.formatDate(expense.expenseDateMillis)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = "تعديل المصروف",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Surface(
-                        color = alertColors.finalWarning1WeekContent.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = "${formatNumber(expense.amount)} $currencySymbol",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = alertColors.finalWarning1WeekContent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                Surface(
+                    onClick = { showDeleteConfirm = true },
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .testTag("delete_expense_${expense.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "حذف المصروف",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
@@ -515,43 +554,11 @@ private fun ExpenseItemCard(
             if (expense.notes.isNotBlank()) {
                 Text(
                     text = expense.notes,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("edit_expense_${expense.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = "تعديل المصروف",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                IconButton(
-                    onClick = { showDeleteConfirm = true },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("delete_expense_${expense.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "حذف المصروف",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
         }
     }
@@ -621,24 +628,20 @@ fun AddEditExpenseSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = if (existingExpense == null) "تسجيل مصروف جديد" else "تعديل بيانات المصروف",
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
 
             if (existingExpense == null) {
-                Text(
-                    text = "اختصارات سريعة",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     quickTitlePresets.forEach { (presetTitle, presetCat) ->
                         LiquidGlassChip(
@@ -654,23 +657,20 @@ fun AddEditExpenseSheet(
                 }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = title,
                 onValueChange = { if (it.length <= 120) title = it; validationError = null },
-                label = { Text("عنوان المصروف *") },
-                placeholder = { Text("مثال: فاتورة الكهرباء لشهر نوفمبر") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("expense_title_input")
+                label = "عنوان المصروف *",
+                placeholder = "مثال: فاتورة الكهرباء لشهر نوفمبر",
+                modifier = Modifier.fillMaxWidth(),
+                inputModifier = Modifier.testTag("expense_title_input")
             )
 
-            Text("الفئة", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ExpenseCategory.entries.forEach { cat ->
                     LiquidGlassChip(
@@ -682,7 +682,7 @@ fun AddEditExpenseSheet(
                 }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = amountText,
                 onValueChange = { input ->
                     NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
@@ -690,30 +690,44 @@ fun AddEditExpenseSheet(
                         validationError = null
                     }
                 },
-                label = { Text("المبلغ ($currencySymbol) *") },
+                label = "المبلغ ($currencySymbol) *",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("expense_amount_input")
+                modifier = Modifier.fillMaxWidth(),
+                inputModifier = Modifier.testTag("expense_amount_input")
             )
 
-            OutlinedButton(
+            Surface(
                 onClick = { showDatePicker = true },
-                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(40.dp)
             ) {
-                Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("تاريخ المصروف: ${ExpiryEvaluator.formatDate(expenseDateMillis)}")
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "تاريخ المصروف: ${ExpiryEvaluator.formatDate(expenseDateMillis)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = notes,
                 onValueChange = { if (it.length <= 300) notes = it },
-                label = { Text("ملاحظات إضافية") },
+                label = "ملاحظات إضافية",
+                singleLine = false,
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -721,14 +735,14 @@ fun AddEditExpenseSheet(
             if (validationError != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = validationError ?: "",
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(10.dp)
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(8.dp)
                     )
                 }
             }
@@ -755,15 +769,15 @@ fun AddEditExpenseSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(44.dp)
                     .testTag("save_expense_button")
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )

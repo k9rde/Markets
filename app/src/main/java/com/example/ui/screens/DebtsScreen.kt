@@ -116,12 +116,12 @@ fun DebtsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 DebtMetricTile(
                     title = "لنا (على الزبائن)",
@@ -139,39 +139,41 @@ fun DebtsScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidGlassPanel(
-                    cornerRadius = 16.dp,
+                    cornerRadius = 14.dp,
                     modifier = Modifier.weight(1f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
                                 Text(
                                     text = "ابحث بالاسم أو الهاتف أو الملاحظة...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = onSearchChange,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -181,16 +183,20 @@ fun DebtsScreen(
                             )
                         }
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(
+                            Surface(
                                 onClick = { onSearchChange("") },
-                                modifier = Modifier.size(28.dp)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(7.dp),
+                                modifier = Modifier.size(24.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Clear,
-                                    contentDescription = "مسح البحث",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "مسح البحث",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -199,24 +205,27 @@ fun DebtsScreen(
                 val allDebts = (debtsState as? UiState.Success)?.data.orEmpty()
                 if (allDebts.isNotEmpty()) {
                     LiquidGlassPanel(
-                        cornerRadius = 14.dp,
+                        cornerRadius = 12.dp,
                         tintColor = MaterialTheme.colorScheme.primary
                     ) {
-                        IconButton(
+                        Surface(
                             onClick = {
                                 val report = ReportExporter.buildDebtsReport(storeName, currencySymbol, allDebts)
                                 ReportExporter.shareTextReport(context, "كشف الديون — $storeName", report)
                             },
+                            color = Color.Transparent,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(34.dp)
                                 .testTag("share_debts_report")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = "مشاركة كشف الديون",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "مشاركة كشف الديون",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -226,7 +235,7 @@ fun DebtsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 DebtFilter.entries.forEach { filter ->
                     LiquidGlassChip(
@@ -318,12 +327,12 @@ fun DebtsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 4.dp,
-                            bottom = 112.dp
+                            start = 14.dp,
+                            end = 14.dp,
+                            top = 2.dp,
+                            bottom = 86.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         items(filteredDebts, key = { it.id }) { debt ->
                             DebtItemCard(
@@ -387,24 +396,24 @@ private fun DebtMetricTile(
     modifier: Modifier = Modifier
 ) {
     LiquidGlassPanel(
-        cornerRadius = 16.dp,
+        cornerRadius = 12.dp,
         tintColor = accentColor,
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = amountText,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
@@ -447,42 +456,43 @@ private fun DebtItemCard(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LiquidGlassPanel(
-        cornerRadius = 22.dp,
+        cornerRadius = 15.dp,
         tintColor = accentColor,
         modifier = modifier
             .fillMaxWidth()
             .testTag("debt_card_${debt.id}")
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = debt.personName,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             color = accentColor.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(7.dp)
                         ) {
                             Text(
-                                text = if (isSettled) "مسدد بالكامل ✓" else debt.debtTypeEnum().arabicLabel,
+                                text = if (isSettled) "مسدد ✓" else debt.debtTypeEnum().arabicLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accentColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -494,70 +504,90 @@ private fun DebtItemCard(
                     if (details.isNotEmpty()) {
                         Text(
                             text = details.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     if (debt.phoneNumber.isNotBlank()) {
-                        IconButton(
+                        Surface(
                             onClick = { onCall(debt.phoneNumber) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.size(28.dp)
                         ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Call,
+                                    contentDescription = "اتصال",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = onEdit,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .testTag("edit_debt_${debt.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Call,
-                                contentDescription = "اتصال",
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "تعديل الدين",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("edit_debt_${debt.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "تعديل الدين",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
+                    Surface(
                         onClick = { showDeleteConfirm = true },
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
+                            .size(28.dp)
                             .testTag("delete_debt_${debt.id}")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.DeleteOutline,
-                            contentDescription = "حذف الدين",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = "حذف الدين",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "المتبقي: ${formatNumber(debt.remainingAmount())} $currencySymbol",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = accentColor
+                        color = accentColor,
+                        maxLines = 1
                     )
                     Text(
-                        text = "المدفوع ${formatNumber(debt.paidAmount)} من ${formatNumber(debt.totalAmount)} $currencySymbol",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "المدفوع ${formatNumber(debt.paidAmount)} / ${formatNumber(debt.totalAmount)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
                 LinearProgressIndicator(
@@ -566,17 +596,17 @@ private fun DebtItemCard(
                     trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(3.dp))
                 )
             }
 
             if (debt.notes.isNotBlank()) {
                 Text(
                     text = debt.notes,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -584,43 +614,64 @@ private fun DebtItemCard(
             if (!isSettled) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = onPayClick,
-                        enabled = !isMutating,
-                        shape = RoundedCornerShape(14.dp),
+                    Surface(
+                        onClick = { if (!isMutating) onPayClick() },
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(34.dp)
                             .testTag("pay_debt_${debt.id}")
                     ) {
-                        Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("تسديد دفعة", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "تسديد دفعة",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
-                    OutlinedButton(
+                    Surface(
                         onClick = onWhatsAppRemind,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, alertColors.safeContent.copy(alpha = 0.5f)),
+                        color = alertColors.safeContent.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, alertColors.safeContent.copy(alpha = 0.45f)),
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(34.dp)
                             .testTag("whatsapp_debt_${debt.id}")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "تذكير واتساب",
-                            tint = alertColors.safeContent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "واتساب",
-                            color = alertColors.safeContent,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "تذكير واتساب",
+                                tint = alertColors.safeContent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "واتساب",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = alertColors.safeContent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -751,18 +802,19 @@ fun AddEditDebtSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = if (existingDebt == null) "تسجيل دين / معاملة آجلة" else "تعديل بيانات الدين",
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 DebtType.entries.forEach { type ->
                     LiquidGlassChip(
@@ -774,32 +826,45 @@ fun AddEditDebtSheet(
                 }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = personName,
                 onValueChange = { if (it.length <= 100) personName = it; validationError = null },
-                label = { Text("اسم الزبون أو المورد *") },
-                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("debt_person_input")
+                label = "اسم الزبون أو المورد *",
+                placeholder = "أدخل الاسم",
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                inputModifier = Modifier.testTag("debt_person_input")
             )
 
-            OutlinedTextField(
+            CompactFormField(
                 value = phoneNumber,
                 onValueChange = { if (it.length <= 30) phoneNumber = it },
-                label = { Text("رقم الهاتف") },
-                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
+                label = "رقم الهاتف",
+                placeholder = "اختياري",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Phone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                CompactFormField(
                     value = totalAmountText,
                     onValueChange = { input ->
                         NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
@@ -807,15 +872,13 @@ fun AddEditDebtSheet(
                             validationError = null
                         }
                     },
-                    label = { Text("المبلغ الكلي ($currencySymbol) *") },
+                    label = "المبلغ الكلي ($currencySymbol) *",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("debt_total_input")
+                    modifier = Modifier.weight(1f),
+                    inputModifier = Modifier.testTag("debt_total_input")
                 )
 
-                OutlinedTextField(
+                CompactFormField(
                     value = paidAmountText,
                     onValueChange = { input ->
                         NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
@@ -823,32 +886,45 @@ fun AddEditDebtSheet(
                             validationError = null
                         }
                     },
-                    label = { Text("المدفوع مقدماً") },
+                    label = "المدفوع مقدماً",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            OutlinedButton(
+            Surface(
                 onClick = { showDatePicker = true },
-                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(40.dp)
             ) {
-                Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (dueDateMillis > 0L) "تاريخ الاستحقاق: ${ExpiryEvaluator.formatDate(dueDateMillis)}"
-                    else "تحديد تاريخ الاستحقاق (اختياري)"
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (dueDateMillis > 0L) "الاستحقاق: ${ExpiryEvaluator.formatDate(dueDateMillis)}"
+                        else "تحديد تاريخ الاستحقاق (اختياري)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
 
-            OutlinedTextField(
+            CompactFormField(
                 value = notes,
                 onValueChange = { if (it.length <= 300) notes = it },
-                label = { Text("ملاحظات أو تفاصيل الفاتورة") },
+                label = "ملاحظات أو تفاصيل الفاتورة",
+                singleLine = false,
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -856,14 +932,14 @@ fun AddEditDebtSheet(
             if (validationError != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = validationError ?: "",
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(10.dp)
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(8.dp)
                     )
                 }
             }
@@ -895,15 +971,15 @@ fun AddEditDebtSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(44.dp)
                     .testTag("save_debt_button")
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )

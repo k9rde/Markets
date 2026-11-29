@@ -126,44 +126,44 @@ fun AlertsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             LiquidGlassPanel(
-                cornerRadius = 18.dp,
+                cornerRadius = 14.dp,
                 tintColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.NotificationsActive,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "رادار الصلاحية والنواقص",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "مبكر: $earlyWarningDays ي • أخير: $finalWarningDays ي",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Button(
+                    Surface(
                         onClick = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
                                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -180,17 +180,24 @@ fun AlertsScreen(
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(32.dp)
                             .testTag("trigger_expiry_notifications_button")
                     ) {
-                        Text(
-                            text = if (hasNotifPermission) "فحص الآن" else "تفعيل الإشعار",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        ) {
+                            Text(
+                                text = if (hasNotifPermission) "فحص الآن" else "تفعيل الإشعار",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -199,7 +206,7 @@ fun AlertsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 InventoryFilter.entries.forEach { filter ->
                     val count = when (filter) {
@@ -222,42 +229,42 @@ fun AlertsScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             if (alertItems.isEmpty()) {
                 item(key = "alerts_empty") {
                     LiquidGlassPanel(
-                        cornerRadius = 20.dp,
+                        cornerRadius = 18.dp,
                         tintColor = alertColors.safeContent,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 6.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Surface(
                                 color = alertColors.safeContent.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.size(42.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Filled.Verified,
                                         contentDescription = null,
                                         tint = alertColors.safeContent,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                             Text(
                                 text = "لا توجد تنبيهات في هذا التصنيف",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -280,31 +287,32 @@ fun AlertsScreen(
                     val (accentColor, containerColor) = alertPaletteFor(status.level)
 
                     LiquidGlassPanel(
-                        cornerRadius = 20.dp,
+                        cornerRadius = 15.dp,
                         tintColor = accentColor,
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = item.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 2,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${item.categoryEnum().arabicLabel} • الكمية: ${item.quantity} ${item.unit}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -314,128 +322,148 @@ fun AlertsScreen(
                             }
 
                             Surface(
-                                color = containerColor.copy(alpha = 0.72f),
+                                color = containerColor.copy(alpha = 0.70f),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = status.alertHeadline,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = accentColor,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "الإنتاج: ${ExpiryEvaluator.formatDate(item.productionDateMillis)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = "الانتهاء: ${ExpiryEvaluator.formatDate(item.expirationDateMillis)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = accentColor,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "ينتهي: ${ExpiryEvaluator.formatDate(item.expirationDateMillis)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 1
+                                    )
                                 }
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (status.level == ExpiryAlertLevel.EXPIRED && item.quantity > 0L) {
-                                    Button(
+                                    Surface(
                                         onClick = { onDisposeExpired(item) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFDC2626),
-                                            contentColor = Color.White
-                                        ),
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        color = Color(0xFFDC2626),
+                                        contentColor = Color.White,
+                                        shape = RoundedCornerShape(9.dp),
                                         modifier = Modifier
                                             .weight(1.2f)
-                                            .height(48.dp)
+                                            .height(32.dp)
                                             .testTag("dispose_expired_${item.id}")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.DeleteSweep,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "سحب وإتلاف",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DeleteSweep,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = "سحب وإتلاف",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 } else if (item.lowStock()) {
-                                    Button(
+                                    Surface(
                                         onClick = { onQuickRestock(item, item.quantity + 10L) },
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        shape = RoundedCornerShape(9.dp),
                                         modifier = Modifier
                                             .weight(1.2f)
-                                            .height(48.dp)
+                                            .height(32.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AddShoppingCart,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "توريد +١٠",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.AddShoppingCart,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = "توريد +١٠",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
 
-                                OutlinedButton(
+                                Surface(
                                     onClick = { onEditItem(item) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(9.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(32.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Edit,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "تعديل",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Edit,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "تعديل",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
 
                                 Surface(
                                     onClick = { itemToDelete = item },
                                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(9.dp),
                                     border = BorderStroke(
                                         1.dp,
                                         MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
                                     ),
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(32.dp)
                                         .testTag("alerts_delete_item_${item.id}")
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -443,7 +471,7 @@ fun AlertsScreen(
                                             imageVector = Icons.Filled.DeleteOutline,
                                             contentDescription = "حذف الصنف نهائياً",
                                             tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }

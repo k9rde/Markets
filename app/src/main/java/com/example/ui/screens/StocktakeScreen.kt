@@ -97,16 +97,16 @@ fun StocktakeScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         // Compact Glass Segmented Toggle
         LiquidGlassPanel(
-            cornerRadius = 18.dp,
+            cornerRadius = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 LiquidGlassChip(
                     label = "الجرد الفعلي",
@@ -165,14 +165,14 @@ fun StocktakeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        LiquidGlassPanel(cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                        LiquidGlassPanel(cornerRadius = 14.dp, modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -180,13 +180,13 @@ fun StocktakeScreen(
                                     imageVector = Icons.Filled.Search,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (query.isEmpty()) {
                                         Text(
                                             text = "ابحث بالاسم أو الباركود...",
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -196,7 +196,7 @@ fun StocktakeScreen(
                                         value = query,
                                         onValueChange = { query = it },
                                         singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        textStyle = MaterialTheme.typography.bodySmall.copy(
                                             color = MaterialTheme.colorScheme.onSurface
                                         ),
                                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -204,30 +204,38 @@ fun StocktakeScreen(
                                     )
                                 }
                                 if (query.isNotEmpty()) {
-                                    IconButton(
+                                    Surface(
                                         onClick = { query = "" },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        shape = RoundedCornerShape(7.dp),
+                                        modifier = Modifier.size(24.dp)
                                     ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Clear,
+                                                contentDescription = "مسح البحث",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    onClick = { showBarcodeScanner = true },
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(9.dp),
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .testTag("stocktake_scan_barcode_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.Clear,
-                                            contentDescription = "مسح البحث",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            imageVector = Icons.Filled.QrCodeScanner,
+                                            contentDescription = "مسح باركود للجرد",
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
-                                }
-                                IconButton(
-                                    onClick = { showBarcodeScanner = true },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("stocktake_scan_barcode_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.QrCodeScanner,
-                                        contentDescription = "مسح باركود للجرد",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
                                 }
                             }
                         }
@@ -246,18 +254,18 @@ fun StocktakeScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = "${visibleItems.size} صنف",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (visibleItems.isNotEmpty()) {
                                     Surface(
                                         onClick = { onMarkAllVisibleMatched(visibleItems) },
                                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(
                                             1.dp,
                                             MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
@@ -265,10 +273,10 @@ fun StocktakeScreen(
                                     ) {
                                         Text(
                                             text = "مطابقة الكل",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
@@ -353,12 +361,12 @@ fun StocktakeScreen(
                                 .weight(1f)
                                 .fillMaxWidth(),
                             contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 6.dp,
-                                bottom = 10.dp
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = 4.dp,
+                                bottom = 6.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             items(visibleItems, key = { "count_${it.id}" }) { item ->
                                 StocktakeItemRow(
@@ -381,34 +389,34 @@ fun StocktakeScreen(
                         (actual - item.quantity) * item.costPrice
                     }
 
-                    // Compact Bottom Commit Bar (innerPadding already clears bottom navigation)
+                    // Compact Bottom Commit Bar
                     LiquidGlassPanel(
-                        cornerRadius = 20.dp,
+                        cornerRadius = 15.dp,
                         tintColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = "المجرود: ${countedItems.size} / ${allItems.size}",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 val varianceSign = if (totalVarianceUnits > 0) "+" else ""
                                 Text(
                                     text = "الفرق: $varianceSign$totalVarianceUnits (${formatNumber(totalVarianceValue)} $currencySymbol)",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = when {
                                         totalVarianceUnits < 0 -> LocalAlertColors.current.finalWarning1WeekContent
@@ -419,19 +427,18 @@ fun StocktakeScreen(
                             }
 
                             AnimatedVisibility(visible = showNoteInput) {
-                                OutlinedTextField(
+                                CompactFormField(
                                     value = sessionNote,
                                     onValueChange = { if (it.length <= 200) sessionNote = it },
-                                    placeholder = { Text("ملاحظة الجرد (مثال: جرد نهاية اليوم)") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    label = "ملاحظة الجرد",
+                                    placeholder = "مثال: جرد نهاية اليوم",
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
@@ -441,7 +448,7 @@ fun StocktakeScreen(
                                     } else {
                                         MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
                                     },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(
                                         1.dp,
                                         MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
@@ -449,7 +456,7 @@ fun StocktakeScreen(
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.size(48.dp)
+                                        modifier = Modifier.size(38.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.Notes,
@@ -458,7 +465,8 @@ fun StocktakeScreen(
                                                 MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
+                                            },
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -467,26 +475,27 @@ fun StocktakeScreen(
                                     OutlinedButton(
                                         onClick = onClearDrafts,
                                         enabled = !isSaving,
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp),
-                                        modifier = Modifier.height(48.dp)
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        modifier = Modifier.height(38.dp)
                                     ) {
-                                        Text("مسح", maxLines = 1)
+                                        Text("مسح", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                     }
                                 }
 
                                 Button(
                                     onClick = { onCommitSession(allItems, sessionNote) },
                                     enabled = countedItems.isNotEmpty() && !isSaving,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(38.dp)
                                         .testTag("commit_stocktake_button")
                                 ) {
                                     if (isSaving) {
                                         CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                             color = MaterialTheme.colorScheme.onPrimary,
                                             strokeWidth = 2.dp
                                         )
@@ -494,10 +503,10 @@ fun StocktakeScreen(
                                         Icon(
                                             imageVector = Icons.Filled.CheckCircle,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("اعتماد الجرد", maxLines = 1)
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("اعتماد الجرد", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                     }
                                 }
                             }
@@ -617,29 +626,30 @@ private fun StocktakeItemRow(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LiquidGlassPanel(
-        cornerRadius = 18.dp,
+        cornerRadius = 14.dp,
         tintColor = if (hasEntered) MaterialTheme.colorScheme.primary else null,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "المسجل: ${item.quantity} ${item.unit} • الانتهاء: ${ExpiryEvaluator.formatDate(item.expirationDateMillis)}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -654,117 +664,157 @@ private fun StocktakeItemRow(
                     }
                     Surface(
                         color = color.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
                             color = color,
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
                 } else {
                     Surface(
                         onClick = { onCountChange(item.quantity) },
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = "مطابق",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                IconButton(
+                Surface(
                     onClick = { showDeleteConfirm = true },
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .size(28.dp)
                         .testTag("stocktake_delete_item_${item.id}")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "حذف الصنف نهائياً",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "حذف الصنف نهائياً",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Surface(
+                    onClick = { onCountChange((effectiveQty - 1L).coerceAtLeast(0L)) },
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    IconButton(
-                        onClick = { onCountChange((effectiveQty - 1L).coerceAtLeast(0L)) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Remove,
                             contentDescription = "إنقاص الفعلي",
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    value = if (hasEntered) countedQty.toString() else "",
-                    onValueChange = { raw ->
-                        if (raw.isEmpty()) {
-                            onClearCount()
-                        } else {
-                            NumberInputUtils.filterIntegerInput(raw, maxLength = 7)?.let { clean ->
-                                NumberInputUtils.parseLongOrNull(clean)?.let(onCountChange)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasEntered) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "الفعلي:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (!hasEntered) {
+                                Text(
+                                    text = "${item.quantity}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    maxLines = 1
+                                )
                             }
+                            BasicTextField(
+                                value = if (hasEntered) countedQty.toString() else "",
+                                onValueChange = { raw ->
+                                    if (raw.isEmpty()) {
+                                        onClearCount()
+                                    } else {
+                                        NumberInputUtils.filterIntegerInput(raw, maxLength = 7)?.let { clean ->
+                                            NumberInputUtils.parseLongOrNull(clean)?.let(onCountChange)
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
-                    },
-                    placeholder = { Text("${item.quantity}") },
-                    label = { Text("الفعلي", maxLines = 1) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                )
+                    }
+                }
 
                 Surface(
+                    onClick = { onCountChange(effectiveQty + 1L) },
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    IconButton(
-                        onClick = { onCountChange(effectiveQty + 1L) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = "زيادة الفعلي",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
 
-                // Quick zero out button so user doesn't have to decrement piece by piece
                 Surface(
                     onClick = { onCountChange(0L) },
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f)),
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(34.dp)
                         .testTag("stocktake_zero_item_${item.id}")
                 ) {
                     Box(
@@ -773,7 +823,7 @@ private fun StocktakeItemRow(
                     ) {
                         Text(
                             text = "تصفير",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error,
                             maxLines = 1

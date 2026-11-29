@@ -321,44 +321,48 @@ fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
                     ) {
                         LiquidGlassPanel(
-                            cornerRadius = 22.dp,
+                            cornerRadius = 16.dp,
                             tintColor = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (isFullSubScreen) {
-                                    IconButton(
+                                    Surface(
                                         onClick = {
                                             if (showSettingsScreen) showSettingsScreen = false
                                             else showExpensesScreen = false
                                         },
+                                        color = Color.Transparent,
+                                        shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier
-                                            .minimumInteractiveComponentSize()
+                                            .size(34.dp)
                                             .testTag("subscreen_back_button")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "رجوع",
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = "رجوع",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 } else {
-                                    Box(modifier = Modifier.size(36.dp))
+                                    Box(modifier = Modifier.size(34.dp))
                                 }
 
                                 Text(
                                     text = topTitle,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -368,36 +372,40 @@ fun MainAppScaffold(
                                 if (!showSettingsScreen) {
                                     val hasAppUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
                                         appUpdateState is AppUpdateUiState.ReadyToInstall
-                                    IconButton(
+                                    Surface(
                                         onClick = { showSettingsScreen = true },
+                                        color = Color.Transparent,
+                                        shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier
-                                            .minimumInteractiveComponentSize()
+                                            .size(34.dp)
                                             .testTag("open_settings_button")
                                     ) {
-                                        if (hasAppUpdate) {
-                                            BadgedBox(
-                                                badge = {
-                                                    Badge(containerColor = MaterialTheme.colorScheme.error)
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (hasAppUpdate) {
+                                                BadgedBox(
+                                                    badge = {
+                                                        Badge(containerColor = MaterialTheme.colorScheme.error)
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Settings,
+                                                        contentDescription = "الإعدادات — يتوفر تحديث",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
                                                 }
-                                            ) {
+                                            } else {
                                                 Icon(
                                                     imageVector = Icons.Filled.Settings,
-                                                    contentDescription = "الإعدادات — يتوفر تحديث",
+                                                    contentDescription = "الإعدادات",
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                             }
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Filled.Settings,
-                                                contentDescription = "الإعدادات",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
                                         }
                                     }
                                 } else {
-                                    Box(modifier = Modifier.size(36.dp))
+                                    Box(modifier = Modifier.size(34.dp))
                                 }
                             }
                         }
@@ -414,14 +422,14 @@ fun MainAppScaffold(
                                     editingExpense = null
                                     showAddEditExpenseSheet = true
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(44.dp)
                                     .testTag("fab_add_expense")
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "تسجيل مصروف جديد", modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Add, contentDescription = "تسجيل مصروف جديد", modifier = Modifier.size(19.dp))
                             }
                         }
                         selectedTab == MainTab.DASHBOARD || selectedTab == MainTab.INVENTORY -> {
@@ -433,14 +441,14 @@ fun MainAppScaffold(
                                     initialProductCategory = if (selectedTab == MainTab.INVENTORY) selectedCategory else null
                                     showAddEditProductSheet = true
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(44.dp)
                                     .testTag("fab_add_product")
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "إضافة منتج جديد", modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Add, contentDescription = "إضافة منتج جديد", modifier = Modifier.size(19.dp))
                             }
                         }
                         selectedTab == MainTab.DEBTS -> {
@@ -449,14 +457,14 @@ fun MainAppScaffold(
                                     editingDebt = null
                                     showAddEditDebtSheet = true
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(44.dp)
                                     .testTag("fab_add_debt")
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "تسجيل دين جديد", modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Add, contentDescription = "تسجيل دين جديد", modifier = Modifier.size(19.dp))
                             }
                         }
                         else -> Unit
@@ -469,16 +477,16 @@ fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         LiquidGlassPanel(
-                            cornerRadius = 22.dp,
+                            cornerRadius = 18.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1020,8 +1028,7 @@ private fun FloatingGlassNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(pillColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1080,7 +1087,9 @@ private fun NavTabIconWithBadge(
                 imageVector = if (selected) icons.first else icons.second,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .padding(top = 3.dp, end = 6.dp)
+                    .size(18.dp)
             )
         }
     } else {
