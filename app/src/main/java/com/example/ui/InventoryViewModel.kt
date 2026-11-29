@@ -7,8 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
+import com.example.data.AppUpdateController
 import com.example.data.AppUpdateRelease
-import com.example.data.AppUpdateService
 import com.example.data.AppUpdateUiState
 import com.example.data.InventoryDataSource
 import com.example.data.IraqiFxService
@@ -139,8 +139,7 @@ class InventoryViewModel(
     private val repository: InventoryDataSource,
     private val settingsRepository: SettingsRepository,
     private val currentUserId: String,
-    private val fxService: IraqiFxService = IraqiFxService(),
-    private val appUpdateService: AppUpdateService = AppUpdateService()
+    private val fxService: IraqiFxService = IraqiFxService()
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
@@ -303,20 +302,14 @@ class InventoryViewModel(
     private val _isSyncingFx = MutableStateFlow(false)
     val isSyncingFx: StateFlow<Boolean> = _isSyncingFx.asStateFlow()
 
-    private val _appUpdateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
-    val appUpdateState: StateFlow<AppUpdateUiState> = _appUpdateState.asStateFlow()
+    val appUpdateState: StateFlow<AppUpdateUiState> = AppUpdateController.appUpdateState
 
-    private val _showUpdateDialog = MutableStateFlow(false)
-    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+    val showUpdateDialog: StateFlow<Boolean> = AppUpdateController.showUpdateDialog
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     private var lastAutoSyncMillis: Long = 0L
-    private var updateCheckJob: Job? = null
-    private var updateDownloadJob: Job? = null
-    private var lastFetchedRelease: AppUpdateRelease? = null
-    private var hasAutoCheckedUpdates: Boolean = false
 
     init {
         syncIraqiUsdRateFromSite(silent = true)
@@ -1140,119 +1133,27 @@ class InventoryViewModel(
     }
 
     fun checkForAppUpdate(silent: Boolean = false) {
-        if (silent && hasAutoCheckedUpdates) return
-        if (silent) hasAutoCheckedUpdates = true
-        val currentState = _appUpdateState.value
-        if (currentState is AppUpdateUiState.Downloading || currentState is AppUpdateUiState.ReadyToInstall) {
-            if (!silent) _showUpdateDialog.value = true
-            return
-        }
-        updateCheckJob?.cancel()
-        if (!silent) {
-            _appUpdateState.value = AppUpdateUiState.Checking
-            _showUpdateDialog.value = true
-        }
-        updateCheckJob = viewModelScope.launch {
-            val result = appUpdateService.fetchLatestRelease()
-            result.onSuccess { release ->
-                lastFetchedRelease = release
-                val currentVersion = AppUpdateService.currentAppVersionName
-                if (release != null && AppUpdateService.isNewerVersion(release.versionName, currentVersion)) {
-                    _appUpdateState.value = AppUpdateUiState.UpdateAvailable(
-                        release = release,
-                        currentVersion = currentVersion
-                    )
-                    _showUpdateDialog.value = true
-                } else {
-                    _appUpdateState.value = AppUpdateUiState.UpToDate(
-                        currentVersion = currentVersion,
-                        latestRelease = release
-                    )
-                }
-            }.onFailure { err ->
-                Log.w(TAG, "App update check failed", err)
-                if (!silent) {
-                    _appUpdateState.value = AppUpdateUiState.Error(
-                        message = "تعذر الاتصال للتحقق من التحديثات، تأكد من اتصال الإنترنت وحاول مجدداً."
-                    )
-                }
-            }
-        }
+        AppUpdateController.checkForAppUpdate(silent = silent)
     }
 
     fun openWhatsNewDialog() {
-        val current = _appUpdateState.value
-        if (current is AppUpdateUiState.Idle) {
-            _appUpdateState.value = AppUpdateUiState.UpToDate(
-                currentVersion = AppUpdateService.currentAppVersionName,
-                latestRelease = lastFetchedRelease
-            )
-        }
-        _showUpdateDialog.value = true
+        AppUpdateController.openUpdateOrWhatsNewDialog()
     }
 
     fun dismissUpdateDialog() {
-        if (_appUpdateState.value !is AppUpdateUiState.Downloading) {
-            _showUpdateDialog.value = false
-        }
+        AppUpdateController.dismissUpdateDialog()
     }
 
     fun startDirectApkDownload(context: Context, release: AppUpdateRelease) {
-        if (_appUpdateState.value is AppUpdateUiState.Downloading) return
-        val appContext = context.applicationContext
-        updateDownloadJob?.cancel()
-        _showUpdateDialog.value = true
-        _appUpdateState.value = AppUpdateUiState.Downloading(
-            release = release,
-            progressPercent = 0,
-            downloadedBytes = 0L,
-            totalBytes = release.apkSizeBytes
-        )
-        updateDownloadJob = viewModelScope.launch {
-            try {
-                appUpdateService.downloadApk(appContext, release).collect { progress ->
-                    val completedPath = progress.completedFilePath
-                    if (progress.progressPercent >= 100 && completedPath != null) {
-                        _appUpdateState.value = AppUpdateUiState.ReadyToInstall(
-                            release = release,
-                            apkFilePath = completedPath,
-                            autoPromptPending = true
-                        )
-                    } else {
-                        _appUpdateState.value = AppUpdateUiState.Downloading(
-                            release = release,
-                            progressPercent = progress.progressPercent,
-                            downloadedBytes = progress.downloadedBytes,
-                            totalBytes = progress.totalBytes
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                _appUpdateState.value = AppUpdateUiState.UpdateAvailable(
-                    release = release,
-                    currentVersion = AppUpdateService.currentAppVersionName
-                )
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Direct APK download failed", e)
-                _appUpdateState.value = AppUpdateUiState.Error(
-                    message = e.localizedMessage ?: "تعذر تنزيل ملف التحديث، حاول مرة أخرى.",
-                    release = release
-                )
-            }
-        }
+        AppUpdateController.startDirectApkDownload(context, release)
     }
 
     fun cancelApkDownload() {
-        updateDownloadJob?.cancel()
-        updateDownloadJob = null
+        AppUpdateController.cancelApkDownload()
     }
 
     fun markAutoInstallPromptConsumed() {
-        val current = _appUpdateState.value
-        if (current is AppUpdateUiState.ReadyToInstall && current.autoPromptPending) {
-            _appUpdateState.value = current.copy(autoPromptPending = false)
-        }
+        AppUpdateController.markAutoInstallPromptConsumed()
     }
 
     private companion object {

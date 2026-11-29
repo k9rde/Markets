@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'رقم الإصدار (مثال: v1.1.0)'
+        description: 'رقم الإصدار (مثال: v1.2.0)'
         required: true
-        default: 'v1.1.0'
+        default: 'v1.2.0'
       release_name:
         description: 'عنوان الإصدار'
         required: true
-        default: 'أسواقي — Markets v1.1.0'
+        default: 'أسواقي — Markets v1.2.0'
 
 permissions:
   contents: write
@@ -26,14 +26,27 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Determine whether to publish release
+      - name: Determine release version
         id: meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          RUN_NUM="${{ github.run_number }}"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.tag_name }}" ]]; then
+            RAW_TAG="${{ github.event.inputs.tag_name }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF#refs/tags/}"
+          else
+            RAW_TAG="v1.2.${RUN_NUM}"
+          fi
+          VERSION_NAME="${RAW_TAG#v}"
+          TAG="v${VERSION_NAME}"
+          VERSION_CODE=$((100 + RUN_NUM))
           echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
-          echo "TAG=v1.1.0" >> "$GITHUB_OUTPUT"
-          echo "TITLE=أسواقي — Markets v1.1.0" >> "$GITHUB_OUTPUT"
+          echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "TITLE=أسواقي — Markets ${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
         if: steps.meta.outputs.SHOULD_RUN == 'true'
@@ -83,7 +96,7 @@ jobs:
 
       - name: Build Android APK
         if: steps.meta.outputs.SHOULD_RUN == 'true'
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon -PAPP_VERSION_CODE=${{ steps.meta.outputs.VERSION_CODE }} -PAPP_VERSION_NAME=${{ steps.meta.outputs.VERSION_NAME }}
 
       - name: Prepare APK for Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'
@@ -103,10 +116,10 @@ jobs:
             ## أسواقي — Markets (${{ steps.meta.outputs.TAG }})
 
             ### ما تم إضافته وتحديثه
-            - إضافة التحديث المباشر من داخل التطبيق مع شريط تحميل من 0% إلى 100% وطلب التثبيت التلقائي فور الاكتمال.
-            - إضافة نافذة عرض «ما تم إضافته أو تحديثه» لكل إصدار داخل التطبيق.
-            - إصلاح الإغلاق الفوري عند التشغيل على الأجهزة التي لا تحتوي إعدادات المزامنة السحابية مع تفعيل الحفظ المحلي الفوري بسلاسة.
-            - تحسين استقرار الماسح الضوئي وحاسبة سعر الصرف وتفادي أخطاء فتح الروابط والاتصال.
+            - إضافة نافذة إشعار التحديث التلقائية فور فتح التطبيق (حتى قبل تسجيل الدخول) مع شريط تنبيه علوي عند توفر نسخة جديدة.
+            - تحسين تناسق صفحات الجرد والمخزون والتنبيهات مع شاشة الهاتف وتقليص القوائم الثابتة لمساحة عرض أكبر.
+            - إضافة زر الحذف النهائي وزر التصفير السريع داخل الجرد والتنبيهات والدفعات المجمّعة.
+            - إظهار خيار تسجيل الدخول عبر Google بشكل دائم مع التحديث المباشر من داخل التطبيق بشريط تقدم من 0% إلى 100%.
 
             ### أبرز المميزات
             - عرض منتجات كل قسم مباشرة في الصفحة الرئيسية عند الضغط عليه مع أزرار الزيادة والنقصان السريعة.

@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -10,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Inventory2
@@ -54,6 +57,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -89,7 +93,6 @@ import com.example.auth.isFirebaseAvailable
 import com.example.auth.safeFirebaseAuth
 import com.example.auth.signOut
 import com.example.data.AppLockScope
-import com.example.data.AppUpdateService
 import com.example.data.AppUpdateUiState
 import com.example.data.InventoryRepository
 import com.example.data.SettingsRepository
@@ -105,7 +108,6 @@ import com.example.ui.screens.AddEditExpenseSheet
 import com.example.ui.screens.AddEditProductSheet
 import com.example.ui.screens.AlertsScreen
 import com.example.ui.screens.AppLockScreen
-import com.example.ui.screens.AppUpdateDialog
 import com.example.ui.screens.BarcodeScannerDialog
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DebtsScreen
@@ -181,7 +183,6 @@ fun MainAppScaffold(
     val isMutating by viewModel.isMutating.collectAsStateWithLifecycle()
     val isSyncingFx by viewModel.isSyncingFx.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
-    val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddEditProductSheet by remember { mutableStateOf(false) }
@@ -221,8 +222,6 @@ fun MainAppScaffold(
     }
 
     LaunchedEffect(viewModel) {
-        AppUpdateService.clearCachedUpdates(context)
-        viewModel.checkForAppUpdate(silent = true)
         viewModel.messages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
@@ -501,7 +500,61 @@ fun MainAppScaffold(
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    val bannerUpdateRelease = when (val st = appUpdateState) {
+                        is AppUpdateUiState.UpdateAvailable -> st.release to false
+                        is AppUpdateUiState.ReadyToInstall -> st.release to true
+                        else -> null
+                    }
+                    AnimatedVisibility(
+                        visible = bannerUpdateRelease != null && !showSettingsScreen && !requiresSensitiveUnlock
+                    ) {
+                        bannerUpdateRelease?.let { (release, readyToInstall) ->
+                            Surface(
+                                onClick = viewModel::openWhatsNewDialog,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .testTag("in_app_update_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SystemUpdate,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = if (readyToInstall) {
+                                            "تحديث ${release.tagName} جاهز للتثبيت الآن"
+                                        } else {
+                                            "تحديث جديد متوفر (${release.tagName}) — اضغط للتحديث"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                     val activeScreenKey: Any = when {
                         requiresSensitiveUnlock -> "LOCK_${if (showSettingsScreen) "SETTINGS" else if (showExpensesScreen) "EXPENSES" else selectedTab.name}"
                         showSettingsScreen -> "SETTINGS"
@@ -801,6 +854,7 @@ fun MainAppScaffold(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -882,19 +936,6 @@ fun MainAppScaffold(
                     editingExpense = null
                 }
             }
-        )
-    }
-
-    if (showUpdateDialog) {
-        AppUpdateDialog(
-            state = appUpdateState,
-            onDismiss = viewModel::dismissUpdateDialog,
-            onCheckAgain = { viewModel.checkForAppUpdate(silent = false) },
-            onStartDownload = { release ->
-                viewModel.startDirectApkDownload(context, release)
-            },
-            onCancelDownload = viewModel::cancelApkDownload,
-            onAutoInstallHandled = viewModel::markAutoInstallPromptConsumed
         )
     }
 }

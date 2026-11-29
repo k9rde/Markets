@@ -78,17 +78,82 @@ class AppUpdateService(
     private val client: OkHttpClient = defaultClient()
 ) {
     suspend fun fetchLatestRelease(): Result<AppUpdateRelease?> = withContext(Dispatchers.IO) {
-        try {
-            val latest = fetchSingleRelease(LATEST_RELEASE_URL)
-            if (latest != null) {
-                return@withContext Result.success(latest)
-            }
-            val fallback = fetchFirstFromReleasesList(RELEASES_LIST_URL)
-            Result.success(fallback)
+        var lastError: Throwable? = null
+
+        val primary = try {
+            fetchSingleRelease(LATEST_RELEASE_URL)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+        } catch (e: Throwable) {
+            lastError = e
+            null
+        }
+        if (primary != null) {
+            return@withContext Result.success(primary)
+        }
+
+        val listFallback = try {
+            fetchFirstFromReleasesList(RELEASES_LIST_URL)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            lastError = e
+            null
+        }
+        if (listFallback != null) {
+            return@withContext Result.success(listFallback)
+        }
+
+        val webFallback = try {
+            fetchReleaseFromWebRedirect()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            lastError = e
+            null
+        }
+        if (webFallback != null) {
+            return@withContext Result.success(webFallback)
+        }
+
+        if (lastError != null) {
+            Result.failure(lastError)
+        } else {
+            Result.success(null)
+        }
+    }
+
+    private fun fetchReleaseFromWebRedirect(): AppUpdateRelease? {
+        val request = Request.Builder()
+            .url(WEB_LATEST_RELEASE_URL)
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                error("HTTP ${response.code}")
+            }
+            val finalUrl = response.request.url.toString()
+            val marker = "/releases/tag/"
+            val idx = finalUrl.indexOf(marker)
+            if (idx == -1) return null
+            val rawTag = finalUrl.substring(idx + marker.length)
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringBefore('/')
+                .trim()
+            if (rawTag.isEmpty()) return null
+            return AppUpdateRelease(
+                tagName = rawTag,
+                versionName = normalizeVersionString(rawTag),
+                releaseTitle = "أسواقي $rawTag",
+                changelogLines = currentVersionChangelog,
+                apkDownloadUrl = DIRECT_APK_FALLBACK_URL,
+                apkFileName = "Aswaqi-Markets.apk",
+                apkSizeBytes = 0L,
+                publishedDate = ""
+            )
         }
     }
 
@@ -306,7 +371,9 @@ class AppUpdateService(
     companion object {
         private const val LATEST_RELEASE_URL = "https://api.github.com/repos/k9rde/Markets/releases/latest"
         private const val RELEASES_LIST_URL = "https://api.github.com/repos/k9rde/Markets/releases?per_page=3"
-        private const val USER_AGENT = "AswaqiInventoryApp/1.1 (Android)"
+        private const val WEB_LATEST_RELEASE_URL = "https://github.com/k9rde/Markets/releases/latest"
+        private const val DIRECT_APK_FALLBACK_URL = "https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk"
+        private const val USER_AGENT = "AswaqiInventoryApp/1.2 (Android)"
         private const val UPDATES_DIR_NAME = "updates"
         private const val UPDATE_PART_FILE_NAME = "aswaqi_update.apk.part"
         private const val UPDATE_APK_FILE_NAME = "aswaqi_update.apk"
@@ -315,10 +382,10 @@ class AppUpdateService(
             get() = normalizeVersionString(BuildConfig.VERSION_NAME)
 
         val currentVersionChangelog: List<String> = listOf(
-            "ميزة التحديث المباشر من داخل التطبيق مع شريط تقدم من 0% إلى 100% وطلب التثبيت التلقائي فور الاكتمال.",
-            "عرض قسم «ما تم إضافته أو تحديثه» لكل إصدار قبل التنزيل أو في أي وقت من الإعدادات.",
-            "إصلاح الإغلاق الفوري عند التشغيل بدون ملف إعدادات السحابة مع تفعيل الحفظ المحلي السلس.",
-            "تحسين استقرار الماسح الضوئي للباركود، حاسبة الدولار، وأزرار الاتصال ومشاركة التقارير."
+            "إضافة نافذة إشعار التحديث التلقائية فور فتح التطبيق (حتى قبل تسجيل الدخول) مع شريط تنبيه علوي عند توفر نسخة جديدة.",
+            "تحسين تناسق صفحات الجرد والمخزون والتنبيهات مع شاشة الهاتف وتقليص القوائم الثابتة لمساحة عرض أكبر.",
+            "إضافة زر الحذف النهائي وزر التصفير السريع داخل الجرد والتنبيهات والدفعات المجمّعة.",
+            "التحديث المباشر من داخل التطبيق مع شريط تقدم من 0% إلى 100% وطلب التثبيت التلقائي فور الاكتمال."
         )
 
         fun normalizeVersionString(raw: String): String {

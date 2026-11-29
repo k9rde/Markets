@@ -19,16 +19,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.AuthScreen
 import com.example.auth.safeFirebaseAuth
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
+import com.example.data.AppUpdateController
+import com.example.data.AppUpdateService
 import com.example.data.SettingsRepository
 import com.example.data.local.GUEST_USER_ID
 import com.example.ui.MainAppScaffold
 import com.example.ui.screens.AppLockScreen
+import com.example.ui.screens.AppUpdateDialog
 import com.example.ui.theme.MarketInventoryTheme
 import com.google.firebase.auth.FirebaseAuth
 
@@ -108,6 +114,27 @@ fun AppContent(
         }
     }
 
+    val appUpdateState by AppUpdateController.appUpdateState.collectAsStateWithLifecycle()
+    val showUpdateDialog by AppUpdateController.showUpdateDialog.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        AppUpdateService.clearCachedUpdates(context)
+        AppUpdateController.checkForAppUpdate(silent = true)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                AppUpdateController.checkForAppUpdate(silent = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     if (appSettings.appLockEnabled &&
         appSettings.lockScope == AppLockScope.APP_STARTUP &&
         !isStartupUnlocked
@@ -155,5 +182,18 @@ fun AppContent(
                 }
             )
         }
+    }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(
+            state = appUpdateState,
+            onDismiss = AppUpdateController::dismissUpdateDialog,
+            onCheckAgain = { AppUpdateController.checkForAppUpdate(silent = false) },
+            onStartDownload = { release ->
+                AppUpdateController.startDirectApkDownload(context, release)
+            },
+            onCancelDownload = AppUpdateController::cancelApkDownload,
+            onAutoInstallHandled = AppUpdateController::markAutoInstallPromptConsumed
+        )
     }
 }
