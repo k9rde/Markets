@@ -79,12 +79,21 @@ jobs:
 
       - name: Decode and verify deterministic signing keystore
         if: steps.meta.outputs.SHOULD_RUN == 'true'
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore.base64 ] || [ ! -s debug.keystore.base64 ]; then
-            echo "::error::debug.keystore.base64 is missing! Refusing to generate a conflicting keystore."
+          KEYSTORE_B64="${DEBUG_KEYSTORE_BASE64:-$SIGNING_KEYSTORE_BASE64}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > debug.keystore
+            echo "Restored deterministic debug.keystore from GitHub Secrets."
+          elif [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
+            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Restored deterministic debug.keystore from repository file."
+          else
+            echo "::error::Missing signing keystore! Add DEBUG_KEYSTORE_BASE64 to GitHub Repository Secrets (Settings -> Secrets and variables -> Actions)."
             exit 1
           fi
-          tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name:|SHA256:"
 
       - name: Accept Android SDK licenses
