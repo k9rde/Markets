@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,11 +27,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,34 +102,46 @@ fun InventoryScreen(
         filteredItems.sumOf { it.totalSellingValue() }
     }
     var showBarcodeScanner by remember { mutableStateOf(false) }
+    var showFiltersPanel by remember { mutableStateOf(false) }
+
+    val activeFilterCount = remember(selectedFilter, selectedCategory, sortOrder) {
+        var count = 0
+        if (selectedFilter != InventoryFilter.ALL) count++
+        if (selectedCategory != null) count++
+        if (sortOrder != InventorySortOrder.EXPIRY_ASC) count++
+        count
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Glass Control Header: Search + Filters + Departments + Sort + Multi-Batch toggle
+        // Compact Phone-Friendly Control Header
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            LiquidGlassPanel(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+            LiquidGlassPanel(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "ابحث بالاسم، الباركود، الدفعة، أو المورد...",
+                                text = "ابحث بالاسم، الباركود، أو المورد...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         BasicTextField(
@@ -142,7 +160,7 @@ fun InventoryScreen(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
                             onClick = { onSearchChange("") },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Clear,
@@ -155,7 +173,7 @@ fun InventoryScreen(
                     IconButton(
                         onClick = { showBarcodeScanner = true },
                         modifier = Modifier
-                            .size(36.dp)
+                            .minimumInteractiveComponentSize()
                             .testTag("inventory_scan_barcode_button")
                     ) {
                         Icon(
@@ -168,54 +186,7 @@ fun InventoryScreen(
                 }
             }
 
-            // Expiry / Stock status glass chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LiquidGlassChip(
-                    selected = groupedView,
-                    onClick = { onToggleGroupedView(!groupedView) },
-                    label = if (groupedView) "عرض مجمّع ✓" else "تجميع الدفعات",
-                    leadingIcon = Icons.Filled.Layers,
-                    modifier = Modifier.testTag("toggle_grouped_view")
-                )
-                InventoryFilter.entries.forEach { filter ->
-                    LiquidGlassChip(
-                        selected = selectedFilter == filter,
-                        onClick = { onFilterChange(filter) },
-                        label = filter.arabicLabel
-                    )
-                }
-            }
-
-            // Category glass chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LiquidGlassChip(
-                    selected = selectedCategory == null,
-                    onClick = { onCategoryChange(null) },
-                    label = "كل الأقسام"
-                )
-                ProductCategory.entries.forEach { category ->
-                    LiquidGlassChip(
-                        selected = selectedCategory == category,
-                        onClick = {
-                            onCategoryChange(if (selectedCategory == category) null else category)
-                        },
-                        label = category.arabicLabel,
-                        leadingIcon = categoryIcon(category)
-                    )
-                }
-            }
-
-            // Sort order & live summary strip
+            // Compact quick actions row (Filters toggle + Grouped toggle + Clear active filters)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -223,18 +194,108 @@ fun InventoryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = "ترتيب",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                LiquidGlassChip(
+                    selected = showFiltersPanel || activeFilterCount > 0,
+                    onClick = { showFiltersPanel = !showFiltersPanel },
+                    label = if (activeFilterCount > 0) "تصفية وترتيب ($activeFilterCount)" else "تصفية وترتيب",
+                    leadingIcon = Icons.Filled.FilterList,
+                    modifier = Modifier.testTag("toggle_inventory_filters")
                 )
-                InventorySortOrder.entries.forEach { order ->
+                LiquidGlassChip(
+                    selected = groupedView,
+                    onClick = { onToggleGroupedView(!groupedView) },
+                    label = if (groupedView) "عرض مجمّع ✓" else "تجميع الدفعات",
+                    leadingIcon = Icons.Filled.Layers,
+                    modifier = Modifier.testTag("toggle_grouped_view")
+                )
+                if (selectedCategory != null) {
                     LiquidGlassChip(
-                        selected = sortOrder == order,
-                        onClick = { onSortOrderChange(order) },
-                        label = order.arabicLabel
+                        selected = true,
+                        onClick = { onCategoryChange(null) },
+                        label = "${selectedCategory.arabicLabel} ✕"
                     )
+                }
+                if (selectedFilter != InventoryFilter.ALL) {
+                    LiquidGlassChip(
+                        selected = true,
+                        onClick = { onFilterChange(InventoryFilter.ALL) },
+                        label = "${selectedFilter.arabicLabel} ✕"
+                    )
+                }
+            }
+
+            // Expandable filter, category & sort panel
+            AnimatedVisibility(visible = showFiltersPanel) {
+                LiquidGlassPanel(
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            InventoryFilter.entries.forEach { filter ->
+                                LiquidGlassChip(
+                                    selected = selectedFilter == filter,
+                                    onClick = { onFilterChange(filter) },
+                                    label = filter.arabicLabel
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LiquidGlassChip(
+                                selected = selectedCategory == null,
+                                onClick = { onCategoryChange(null) },
+                                label = "كل الأقسام"
+                            )
+                            ProductCategory.entries.forEach { category ->
+                                LiquidGlassChip(
+                                    selected = selectedCategory == category,
+                                    onClick = {
+                                        onCategoryChange(if (selectedCategory == category) null else category)
+                                    },
+                                    label = category.arabicLabel,
+                                    leadingIcon = categoryIcon(category)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "ترتيب",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            InventorySortOrder.entries.forEach { order ->
+                                LiquidGlassChip(
+                                    selected = sortOrder == order,
+                                    onClick = { onSortOrderChange(order) },
+                                    label = order.arabicLabel
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -246,7 +307,12 @@ fun InventoryScreen(
                 }
             }
             is UiState.Error -> {
-                Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     LiquidGlassPanel(tintColor = MaterialTheme.colorScheme.error) {
                         Text(
                             text = itemsState.message,
@@ -261,14 +327,14 @@ fun InventoryScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(20.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiquidGlassPanel(cornerRadius = 28.dp, modifier = Modifier.fillMaxWidth()) {
+                        LiquidGlassPanel(cornerRadius = 26.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(24.dp),
+                                    .padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -277,10 +343,10 @@ fun InventoryScreen(
                                     contentDescription = "لا توجد أصناف مطابقة",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(170.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .size(140.dp)
+                                        .clip(RoundedCornerShape(20.dp))
                                 )
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Text(
                                     text = if (itemsState.data.isEmpty()) {
                                         "المخزون فارغ حالياً"
@@ -301,11 +367,30 @@ fun InventoryScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(14.dp))
+                                if (itemsState.data.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onSearchChange("")
+                                            onCategoryChange(null)
+                                            onFilterChange(InventoryFilter.ALL)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                    ) {
+                                        Text("عرض كل الأصناف")
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 Button(
                                     onClick = onAddProduct,
                                     shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.testTag("empty_add_product_button")
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("empty_add_product_button")
                                 ) {
                                     Icon(Icons.Filled.Add, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
@@ -321,20 +406,20 @@ fun InventoryScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = 4.dp,
-                            bottom = 112.dp
+                            bottom = 88.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item(key = "inv_summary_bar") {
                             LiquidGlassPanel(
-                                cornerRadius = 16.dp,
+                                cornerRadius = 14.dp,
                                 tintColor = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -345,13 +430,17 @@ fun InventoryScreen(
                                             "النتائج: ${filteredItems.size} دفعة"
                                         },
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = "القيمة: ${formatNumber(filteredValue)} $currencySymbol",
+                                        text = "${formatNumber(filteredValue)} $currencySymbol",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -365,6 +454,7 @@ fun InventoryScreen(
                                     finalWarningDays = finalWarningDays,
                                     onAddBatch = { onAddBatch(group.batches.first()) },
                                     onEditBatch = onEditProduct,
+                                    onDeleteBatch = onDeleteProduct,
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -414,6 +504,7 @@ private fun GroupedProductBatchCard(
     finalWarningDays: Long,
     onAddBatch: () -> Unit,
     onEditBatch: (InventoryItem) -> Unit,
+    onDeleteBatch: (InventoryItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val earliest = group.batches.first()
@@ -425,19 +516,20 @@ private fun GroupedProductBatchCard(
         )
     }
     val (accentColor, _) = alertPaletteFor(earliestStatus.level)
+    var batchToDelete by remember { mutableStateOf<InventoryItem?>(null) }
 
     LiquidGlassPanel(
-        cornerRadius = 22.dp,
+        cornerRadius = 20.dp,
         tintColor = accentColor,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -448,20 +540,20 @@ private fun GroupedProductBatchCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                             .border(
                                 1.dp,
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                RoundedCornerShape(14.dp)
+                                RoundedCornerShape(13.dp)
                             )
                     ) {
                         Icon(
                             imageVector = categoryIcon(group.category),
                             contentDescription = group.category.arabicLabel,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -496,12 +588,14 @@ private fun GroupedProductBatchCard(
                             text = "${group.totalQuantity} ${group.unit}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
                         )
                         Text(
                             text = "${group.batches.size} دفعة",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -510,7 +604,7 @@ private fun GroupedProductBatchCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
             Text(
-                text = "الدفعات مرتبة حسب أولوية البيع (FEFO — الأقرب انتهاءً أولاً):",
+                text = "الدفعات مرتبة حسب أولوية البيع (FEFO):",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -536,8 +630,8 @@ private fun GroupedProductBatchCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -548,28 +642,34 @@ private fun GroupedProductBatchCard(
                                 Text(
                                     text = batch.batchNumber.ifBlank { "دفعة #${idx + 1}" },
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (isFirstActive && group.batches.size > 1) {
                                     Text(
-                                        text = "• أولوية البيع",
+                                        text = "• أولوية",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                 }
                             }
                             Text(
-                                text = "الانتهاء: ${ExpiryEvaluator.formatDate(batch.expirationDateMillis)} • ${status.badgeText}",
+                                text = "${ExpiryEvaluator.formatDate(batch.expirationDateMillis)} • ${status.badgeText}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = batchAccent
+                                color = batchAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "${batch.quantity} ${batch.unit}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             IconButton(
                                 onClick = { onEditBatch(batch) },
@@ -579,6 +679,19 @@ private fun GroupedProductBatchCard(
                                     imageVector = Icons.Filled.Edit,
                                     contentDescription = "تعديل الدفعة",
                                     tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { batchToDelete = batch },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("delete_batch_${batch.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = "حذف الدفعة",
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -596,9 +709,35 @@ private fun GroupedProductBatchCard(
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("إضافة دفعة جديدة لهذا المنتج")
+                Text("إضافة دفعة جديدة لهذا المنتج", maxLines = 1)
             }
         }
     }
-}
 
+    batchToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { batchToDelete = null },
+            title = { Text("حذف الدفعة نهائياً") },
+            text = {
+                val label = target.batchNumber.ifBlank { "دفعة ${ExpiryEvaluator.formatDate(target.expirationDateMillis)}" }
+                Text("هل تريد حذف ($label) من «${target.name}» نهائياً؟")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        batchToDelete = null
+                        onDeleteBatch(target)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("حذف")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { batchToDelete = null }) {
+                    Text("إلغاء")
+                }
+            }
+        )
+    }
+}

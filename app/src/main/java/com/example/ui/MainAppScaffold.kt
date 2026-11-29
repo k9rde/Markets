@@ -732,7 +732,8 @@ fun MainAppScaffold(
                                     onUpdateDraft = viewModel::updateStocktakeDraft,
                                     onMarkAllVisibleMatched = viewModel::markAllVisibleMatched,
                                     onClearDrafts = viewModel::clearStocktakeDrafts,
-                                    onCommitSession = viewModel::commitStocktakeSession
+                                    onCommitSession = viewModel::commitStocktakeSession,
+                                    onDeleteItem = viewModel::deleteProduct
                                 )
 
                                 MainTab.ALERTS -> AlertsScreen(
@@ -764,6 +765,7 @@ fun MainAppScaffold(
                                             note = "توريد سريع لتعويض نقص المخزون"
                                         )
                                     },
+                                    onDeleteItem = viewModel::deleteProduct,
                                     onShowMessage = { msg ->
                                         scope.launch { snackbarHostState.showSnackbar(msg) }
                                     }
