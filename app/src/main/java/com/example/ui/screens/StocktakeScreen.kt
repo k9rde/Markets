@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +73,8 @@ fun StocktakeScreen(
     onUpdateDraft: (String, Long) -> Unit,
     onMarkAllVisibleMatched: (List<InventoryItem>) -> Unit,
     onClearDrafts: () -> Unit,
-    onCommitSession: (List<InventoryItem>, String) -> Unit
+    onCommitSession: (List<InventoryItem>, String) -> Unit,
+    onDeleteItem: (InventoryItem) -> Unit
 ) {
     var subMode by remember { mutableIntStateOf(0) } // 0 = Stocktaking, 1 = Audit History
     var query by remember { mutableStateOf("") }
@@ -257,6 +260,7 @@ fun StocktakeScreen(
                                     item = item,
                                     countedQty = drafts[item.id],
                                     onCountChange = { qty -> onUpdateDraft(item.id, qty) },
+                                    onDeleteItem = onDeleteItem,
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -417,12 +421,14 @@ private fun StocktakeItemRow(
     item: InventoryItem,
     countedQty: Long?,
     onCountChange: (Long) -> Unit,
+    onDeleteItem: (InventoryItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val alertColors = LocalAlertColors.current
     val effectiveQty = countedQty ?: item.quantity
     val hasEntered = countedQty != null
     val variance = if (hasEntered) effectiveQty - item.quantity else 0L
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LiquidGlassPanel(
         cornerRadius = 20.dp,
@@ -452,26 +458,42 @@ private fun StocktakeItemRow(
                     )
                 }
 
-                if (hasEntered) {
-                    val (label, color) = when {
-                        variance == 0L -> "مطابق ✓" to alertColors.safeContent
-                        variance > 0L -> "زيادة +$variance" to alertColors.safeContent
-                        else -> "عجز $variance" to alertColors.finalWarning1WeekContent
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (hasEntered) {
+                        val (label, color) = when {
+                            variance == 0L -> "مطابق ✓" to alertColors.safeContent
+                            variance > 0L -> "زيادة +$variance" to alertColors.safeContent
+                            else -> "عجز $variance" to alertColors.finalWarning1WeekContent
+                        }
+                        Surface(
+                            color = color.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = color,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        TextButton(onClick = { onCountChange(item.quantity) }) {
+                            Text("مطابق")
+                        }
                     }
-                    Surface(
-                        color = color.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp)
+
+                    IconButton(
+                        onClick = { showDeleteConfirm = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("stocktake_delete_item_${item.id}")
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = color,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "حذف الصنف نهائياً",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
                         )
-                    }
-                } else {
-                    TextButton(onClick = { onCountChange(item.quantity) }) {
-                        Text("تأكيد مطابق")
                     }
                 }
             }
@@ -534,5 +556,31 @@ private fun StocktakeItemRow(
                 }
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("حذف الصنف من الجرد والمخزون") },
+            text = { Text("هل تريد حذف صنف «${item.name}» نهائياً لعدم توفره أو انتهائه تماماً؟") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteItem(item)
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("حذف نهائي")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 }
