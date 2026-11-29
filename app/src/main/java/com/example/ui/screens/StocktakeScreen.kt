@@ -69,6 +69,7 @@ import com.example.model.InventoryItem
 import com.example.model.ProductCategory
 import com.example.ui.UiState
 import com.example.ui.theme.LocalAlertColors
+import com.example.utils.NumberInputUtils
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,6 +80,7 @@ fun StocktakeScreen(
     isSaving: Boolean,
     currencySymbol: String = "د.ع",
     onUpdateDraft: (String, Long) -> Unit,
+    onClearDraft: (String) -> Unit,
     onMarkAllVisibleMatched: (List<InventoryItem>) -> Unit,
     onClearDrafts: () -> Unit,
     onCommitSession: (List<InventoryItem>, String) -> Unit,
@@ -336,6 +338,7 @@ fun StocktakeScreen(
                                     item = item,
                                     countedQty = drafts[item.id],
                                     onCountChange = { qty -> onUpdateDraft(item.id, qty) },
+                                    onClearCount = { onClearDraft(item.id) },
                                     onDeleteItem = onDeleteItem,
                                     modifier = Modifier.animateItem()
                                 )
@@ -549,6 +552,7 @@ private fun StocktakeItemRow(
     item: InventoryItem,
     countedQty: Long?,
     onCountChange: (Long) -> Unit,
+    onClearCount: () -> Unit,
     onDeleteItem: (InventoryItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -665,9 +669,11 @@ private fun StocktakeItemRow(
                     value = if (hasEntered) countedQty.toString() else "",
                     onValueChange = { raw ->
                         if (raw.isEmpty()) {
-                            onCountChange(0L)
-                        } else if (raw.all { it.isDigit() } && raw.length <= 7) {
-                            raw.toLongOrNull()?.let(onCountChange)
+                            onClearCount()
+                        } else {
+                            NumberInputUtils.filterIntegerInput(raw, maxLength = 7)?.let { clean ->
+                                NumberInputUtils.parseLongOrNull(clean)?.let(onCountChange)
+                            }
                         }
                     },
                     placeholder = { Text("${item.quantity}") },

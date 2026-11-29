@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.ApkInstallCheck
+import com.example.data.ApkInstallStatus
 import com.example.data.AppUpdateRelease
 import com.example.data.AppUpdateService
 import com.example.data.AppUpdateUiState
@@ -116,10 +118,20 @@ fun AppUpdateDialog(
         }
     }
 
-    LaunchedEffect(state) {
+    val installCheck: ApkInstallCheck? = remember(state) {
+        if (state is AppUpdateUiState.ReadyToInstall) {
+            AppUpdateService.inspectDownloadedApk(context, File(state.apkFilePath))
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(state, installCheck) {
         if (state is AppUpdateUiState.ReadyToInstall && state.autoPromptPending) {
             onAutoInstallHandled()
-            launchApkInstaller(state.apkFilePath)
+            if (installCheck?.status == ApkInstallStatus.COMPATIBLE) {
+                launchApkInstaller(state.apkFilePath)
+            }
         } else if (state !is AppUpdateUiState.ReadyToInstall) {
             needsUnknownSourcesPermission = false
         }
@@ -460,10 +472,24 @@ fun AppUpdateDialog(
                     }
 
                     is AppUpdateUiState.ReadyToInstall -> {
+                        val checkStatus = installCheck?.status ?: ApkInstallStatus.COMPATIBLE
+                        val hasBlockingMismatch = checkStatus != ApkInstallStatus.COMPATIBLE
+
                         Surface(
-                            color = emerald.copy(alpha = 0.14f),
+                            color = if (hasBlockingMismatch) {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
+                            } else {
+                                emerald.copy(alpha = 0.14f)
+                            },
                             shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.dp, emerald.copy(alpha = 0.35f)),
+                            border = BorderStroke(
+                                1.dp,
+                                if (hasBlockingMismatch) {
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                                } else {
+                                    emerald.copy(alpha = 0.35f)
+                                }
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -472,52 +498,96 @@ fun AppUpdateDialog(
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "اكتمل تنزيل التحديث بنجاح ✓",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = emerald
-                                    )
-                                    Text(
-                                        text = "100%",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = emerald
-                                    )
-                                }
-
-                                LinearProgressIndicator(
-                                    progress = { 1f },
-                                    color = emerald,
-                                    trackColor = emerald.copy(alpha = 0.2f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(10.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                )
-
-                                if (needsUnknownSourcesPermission) {
-                                    HorizontalDivider(color = emerald.copy(alpha = 0.25f))
-                                    Row(
-                                        verticalAlignment = Alignment.Top,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Security,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
+                                when (checkStatus) {
+                                    ApkInstallStatus.SIGNATURE_MISMATCH -> {
+                                        Text(
+                                            text = "تعارض في توقيع النسخة القديمة المثبتة",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error
                                         )
                                         Text(
-                                            text = "يطلب نظام أندرويد السماح بتثبيت التحديث من داخل تطبيق أسواقي لمرة واحدة فقط. اضغط «السماح بالتثبيت» ثم فعّل الخيار.",
+                                            text = "النسخة المثبتة على هاتفك حالياً بُنيت بتوقيع مختلف عن التحديث الجديد، لذلك سيرفض أندرويد استبدالها مباشرة برسالة «التطبيق ليس مثبتاً». احذف النسخة القديمة لمرة واحدة فقط، وبعدها ستعمل جميع التحديثات القادمة تلقائياً بدون حذف.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
+                                    }
+                                    ApkInstallStatus.VERSION_DOWNGRADE -> {
+                                        Text(
+                                            text = "رقم الإصدار الأحدث غير مطابق للنسخة المثبتة",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                        Text(
+                                            text = "النسخة المثبتة حالياً برقم بنية (${installCheck?.installedVersionCode ?: 0}) أحدث أو مساوية للملف الذي تم تنزيله (${installCheck?.archiveVersionCode ?: 0}).",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    ApkInstallStatus.PACKAGE_MISMATCH,
+                                    ApkInstallStatus.INVALID_ARCHIVE -> {
+                                        Text(
+                                            text = "ملف التحديث غير متوافق أو غير مكتمل",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                        Text(
+                                            text = "تعذر التحقق من سلامة ملف APK الذي تم تنزيله. اضغط إعادة التنزيل للحصول على نسخة سليمة.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    ApkInstallStatus.COMPATIBLE -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "اكتمل تنزيل التحديث وجاهز للتثبيت ✓",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = emerald
+                                            )
+                                            Text(
+                                                text = "100%",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = emerald
+                                            )
+                                        }
+
+                                        LinearProgressIndicator(
+                                            progress = { 1f },
+                                            color = emerald,
+                                            trackColor = emerald.copy(alpha = 0.2f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(10.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                        )
+
+                                        if (needsUnknownSourcesPermission) {
+                                            HorizontalDivider(color = emerald.copy(alpha = 0.25f))
+                                            Row(
+                                                verticalAlignment = Alignment.Top,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Security,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = "يطلب نظام أندرويد السماح بتثبيت التحديث من داخل تطبيق أسواقي لمرة واحدة فقط. اضغط «السماح بالتثبيت» ثم فعّل الخيار.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -529,53 +599,130 @@ fun AppUpdateDialog(
                             accentColor = emerald
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            TextButton(
-                                onClick = onDismiss,
-                                modifier = Modifier.height(50.dp)
-                            ) {
-                                Text("لاحقاً")
-                            }
-                            if (needsUnknownSourcesPermission) {
-                                Button(
-                                    onClick = {
-                                        installPermissionLauncher.launch(
-                                            AppUpdateService.buildInstallPermissionIntent(context)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = emerald,
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                        .testTag("grant_install_permission_button")
+                        when (checkStatus) {
+                            ApkInstallStatus.SIGNATURE_MISMATCH -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Filled.Security, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("السماح بالتثبيت", fontWeight = FontWeight.Bold)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = onDismiss,
+                                            modifier = Modifier.height(50.dp)
+                                        ) {
+                                            Text("لاحقاً")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                runCatching {
+                                                    context.startActivity(
+                                                        AppUpdateService.buildUninstallSelfIntent(context)
+                                                    )
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.error,
+                                                contentColor = MaterialTheme.colorScheme.onError
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(50.dp)
+                                                .testTag("uninstall_conflicting_version_button")
+                                        ) {
+                                            Text("إلغاء تثبيت النسخة القديمة", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { launchApkInstaller(state.apkFilePath) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(46.dp)
+                                    ) {
+                                        Text("محاولة التثبيت على أي حال")
+                                    }
                                 }
-                            } else {
-                                Button(
-                                    onClick = { launchApkInstaller(state.apkFilePath) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = emerald,
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                        .testTag("install_downloaded_apk_button")
+                            }
+                            ApkInstallStatus.VERSION_DOWNGRADE,
+                            ApkInstallStatus.PACKAGE_MISMATCH,
+                            ApkInstallStatus.INVALID_ARCHIVE -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("تثبيت التحديث الآن", fontWeight = FontWeight.Bold)
+                                    TextButton(
+                                        onClick = onDismiss,
+                                        modifier = Modifier.height(50.dp)
+                                    ) {
+                                        Text("لاحقاً")
+                                    }
+                                    Button(
+                                        onClick = { onStartDownload(state.release) },
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(50.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("إعادة التنزيل", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            ApkInstallStatus.COMPATIBLE -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    TextButton(
+                                        onClick = onDismiss,
+                                        modifier = Modifier.height(50.dp)
+                                    ) {
+                                        Text("لاحقاً")
+                                    }
+                                    if (needsUnknownSourcesPermission) {
+                                        Button(
+                                            onClick = {
+                                                installPermissionLauncher.launch(
+                                                    AppUpdateService.buildInstallPermissionIntent(context)
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = emerald,
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(50.dp)
+                                                .testTag("grant_install_permission_button")
+                                        ) {
+                                            Icon(Icons.Filled.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("السماح بالتثبيت", fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = { launchApkInstaller(state.apkFilePath) },
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = emerald,
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(50.dp)
+                                                .testTag("install_downloaded_apk_button")
+                                        ) {
+                                            Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("تثبيت التحديث الآن", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }

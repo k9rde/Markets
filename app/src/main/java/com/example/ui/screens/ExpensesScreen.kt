@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import com.example.utils.NumberInputUtils
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.ExpenseCategory
@@ -677,8 +678,8 @@ fun AddEditExpenseSheet(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { input ->
-                    if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 12) {
-                        amountText = input
+                    NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
+                        amountText = clean
                         validationError = null
                     }
                 },
@@ -728,7 +729,7 @@ fun AddEditExpenseSheet(
             Button(
                 onClick = {
                     val cleanTitle = title.trim()
-                    val parsedAmount = amountText.toDoubleOrNull()
+                    val parsedAmount = NumberInputUtils.parseDoubleOrNull(amountText)
                     when {
                         cleanTitle.isEmpty() -> validationError = "يرجى إدخال عنوان المصروف"
                         parsedAmount == null || parsedAmount <= 0.0 -> validationError = "يرجى إدخال مبلغ صحيح أكبر من صفر"

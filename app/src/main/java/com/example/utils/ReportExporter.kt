@@ -164,7 +164,7 @@ object ReportExporter {
         debt: DebtRecord
     ) {
         val message = buildWhatsAppDebtReminder(storeName, currency, debt)
-        val digits = debt.phoneNumber.filter { it.isDigit() }
+        val digits = NumberInputUtils.normalizeDigits(debt.phoneNumber).filter { it in '0'..'9' }
         val waUri = if (digits.isNotBlank()) {
             Uri.parse("https://wa.me/$digits?text=${Uri.encode(message)}")
         } else {

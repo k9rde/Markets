@@ -2,10 +2,13 @@ package com.example.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +24,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+enum class ApkInstallStatus {
+    COMPATIBLE,
+    SIGNATURE_MISMATCH,
+    VERSION_DOWNGRADE,
+    PACKAGE_MISMATCH,
+    INVALID_ARCHIVE
+}
+
+data class ApkInstallCheck(
+    val status: ApkInstallStatus,
+    val archiveVersionName: String? = null,
+    val archiveVersionCode: Long = 0L,
+    val installedVersionCode: Long = 0L,
+    val archiveCertSha256: String? = null,
+    val installedCertSha256: String? = null
+)
 
 data class AppUpdateRelease(
     val tagName: String,
@@ -382,10 +403,9 @@ class AppUpdateService(
             get() = normalizeVersionString(BuildConfig.VERSION_NAME)
 
         val currentVersionChangelog: List<String> = listOf(
-            "إضافة نافذة إشعار التحديث التلقائية فور فتح التطبيق (حتى قبل تسجيل الدخول) مع شريط تنبيه علوي عند توفر نسخة جديدة.",
-            "تحسين تناسق صفحات الجرد والمخزون والتنبيهات مع شاشة الهاتف وتقليص القوائم الثابتة لمساحة عرض أكبر.",
-            "إضافة زر الحذف النهائي وزر التصفير السريع داخل الجرد والتنبيهات والدفعات المجمّعة.",
-            "التحديث المباشر من داخل التطبيق مع شريط تقدم من 0% إلى 100% وطلب التثبيت التلقائي فور الاكتمال."
+            "تثبيت التوقيع الموحد ورفع رقم الإصدار البرمجي لمنع خطأ «التطبيق ليس مثبتاً» نهائياً مع فحص الحزمة قبل التثبيت.",
+            "دعم الأرقام العربية والهندية والفاصلة العشرية تلقائياً في جميع الحقول والأسعار والديون والمصروفات.",
+            "تحسين الجرد الفعلي للسماح بمسح الكمية بحرية، وإصلاح استقرار الماسح الضوئي والتنبيهات التلقائية وقفل التطبيق."
         )
 
         fun normalizeVersionString(raw: String): String {
@@ -492,6 +512,123 @@ class AppUpdateService(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+        }
+
+        fun buildUninstallSelfIntent(context: Context): Intent {
+            return Intent(
+                Intent.ACTION_DELETE,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        fun evaluateArchiveCompatibility(
+            expectedPackageName: String,
+            archivePackageName: String?,
+            archiveVersionCode: Long,
+            installedVersionCode: Long,
+            archiveCertSha256: String?,
+            installedCertSha256: String?
+        ): ApkInstallStatus {
+            if (archivePackageName.isNullOrBlank()) return ApkInstallStatus.INVALID_ARCHIVE
+            if (archivePackageName != expectedPackageName) return ApkInstallStatus.PACKAGE_MISMATCH
+            if (archiveVersionCode > 0L && installedVersionCode > 0L && archiveVersionCode < installedVersionCode) {
+                return ApkInstallStatus.VERSION_DOWNGRADE
+            }
+            if (!archiveCertSha256.isNullOrBlank() &&
+                !installedCertSha256.isNullOrBlank() &&
+                !archiveCertSha256.equals(installedCertSha256, ignoreCase = true)
+            ) {
+                return ApkInstallStatus.SIGNATURE_MISMATCH
+            }
+            return ApkInstallStatus.COMPATIBLE
+        }
+
+        fun inspectDownloadedApk(context: Context, apkFile: File): ApkInstallCheck {
+            if (!apkFile.exists() || apkFile.length() < 64_000L) {
+                return ApkInstallCheck(status = ApkInstallStatus.INVALID_ARCHIVE)
+            }
+            return runCatching {
+                val pm = context.packageManager
+                val archiveInfo = readArchivePackageInfo(pm, apkFile.absolutePath)
+                    ?: return ApkInstallCheck(status = ApkInstallStatus.INVALID_ARCHIVE)
+
+                val installedInfo = readInstalledPackageInfo(pm, context.packageName)
+                val archiveVersionCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
+                val installedVersionCode = installedInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: 0L
+                val archiveCert = extractFirstCertSha256(archiveInfo)
+                val installedCert = installedInfo?.let { extractFirstCertSha256(it) }
+
+                val status = evaluateArchiveCompatibility(
+                    expectedPackageName = context.packageName,
+                    archivePackageName = archiveInfo.packageName,
+                    archiveVersionCode = archiveVersionCode,
+                    installedVersionCode = installedVersionCode,
+                    archiveCertSha256 = archiveCert,
+                    installedCertSha256 = installedCert
+                )
+
+                ApkInstallCheck(
+                    status = status,
+                    archiveVersionName = archiveInfo.versionName,
+                    archiveVersionCode = archiveVersionCode,
+                    installedVersionCode = installedVersionCode,
+                    archiveCertSha256 = archiveCert,
+                    installedCertSha256 = installedCert
+                )
+            }.getOrElse {
+                ApkInstallCheck(status = ApkInstallStatus.INVALID_ARCHIVE)
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun readArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val modern = pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                if (modern != null && modern.signingInfo != null) {
+                    return modern
+                }
+            }
+            return pm.getPackageArchiveInfo(
+                apkPath,
+                PackageManager.GET_SIGNATURES
+            )
+        }
+
+        @Suppress("DEPRECATION")
+        private fun readInstalledPackageInfo(pm: PackageManager, packageName: String): PackageInfo? {
+            return runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val modern = pm.getPackageInfo(
+                        packageName,
+                        PackageManager.GET_SIGNING_CERTIFICATES
+                    )
+                    if (modern.signingInfo != null) return modern
+                }
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_SIGNATURES
+                )
+            }.getOrNull()
+        }
+
+        @Suppress("DEPRECATION")
+        private fun extractFirstCertSha256(info: PackageInfo): String? {
+            val sigBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val signingInfo = info.signingInfo
+                val modernBytes = signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+                    ?: signingInfo?.signingCertificateHistory?.firstOrNull()?.toByteArray()
+                modernBytes ?: info.signatures?.firstOrNull()?.toByteArray()
+            } else {
+                info.signatures?.firstOrNull()?.toByteArray()
+            }
+            if (sigBytes == null || sigBytes.isEmpty()) return null
+            val digest = MessageDigest.getInstance("SHA-256").digest(sigBytes)
+            return digest.joinToString("") { "%02X".format(it) }
         }
 
         fun clearCachedUpdates(context: Context) {

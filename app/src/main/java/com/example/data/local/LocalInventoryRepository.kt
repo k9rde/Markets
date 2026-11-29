@@ -186,12 +186,12 @@ class LocalInventoryRepository(
             val log = LocalAuditLogEntity(
                 id = UUID.randomUUID().toString(),
                 itemId = item.id,
-                itemName = item.name,
-                barcode = item.barcode.take(64),
+                itemName = stored.name,
+                barcode = stored.barcode.take(64),
                 actionType = actionType.name,
-                previousQty = item.quantity,
+                previousQty = stored.quantity,
                 newQty = newQuantity,
-                difference = newQuantity - item.quantity,
+                difference = newQuantity - stored.quantity,
                 note = note.ifBlank { actionType.arabicLabel }.take(300),
                 createdAtMillis = now
             )
@@ -233,12 +233,12 @@ class LocalInventoryRepository(
                         LocalAuditLogEntity(
                             id = UUID.randomUUID().toString(),
                             itemId = item.id,
-                            itemName = item.name,
-                            barcode = item.barcode.take(64),
+                            itemName = stored.name,
+                            barcode = stored.barcode.take(64),
                             actionType = StockActionType.COUNT.name,
-                            previousQty = item.quantity,
+                            previousQty = stored.quantity,
                             newQty = actualQty,
-                            difference = actualQty - item.quantity,
+                            difference = actualQty - stored.quantity,
                             note = cleanNote,
                             createdAtMillis = now
                         )

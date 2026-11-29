@@ -41,7 +41,7 @@ jobs:
           fi
           VERSION_NAME="${RAW_TAG#v}"
           TAG="v${VERSION_NAME}"
-          VERSION_CODE=$((100 + RUN_NUM))
+          VERSION_CODE=$((1000 + RUN_NUM))
           echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
           echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
@@ -77,18 +77,15 @@ jobs:
             echo "::warning::app/google-services.json is missing; Google Sign-In will be disabled in this APK."
           fi
 
-      - name: Ensure debug keystore exists
+      - name: Decode and verify deterministic signing keystore
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
-          if [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore || rm -f debug.keystore
+          if [ ! -f debug.keystore.base64 ] || [ ! -s debug.keystore.base64 ]; then
+            echo "::error::debug.keystore.base64 is missing! Refusing to generate a conflicting keystore."
+            exit 1
           fi
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name:|SHA256:"
 
       - name: Accept Android SDK licenses
         if: steps.meta.outputs.SHOULD_RUN == 'true'
@@ -106,6 +103,28 @@ jobs:
       - name: Build Android APK
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: gradle assembleDebug --no-daemon -PAPP_VERSION_CODE=${{ steps.meta.outputs.VERSION_CODE }} -PAPP_VERSION_NAME=${{ steps.meta.outputs.VERSION_NAME }}
+
+      - name: Verify APK signature matches repository keystore
+        if: steps.meta.outputs.SHOULD_RUN == 'true'
+        run: |
+          APK_FILE=$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)
+          if [ ! -f "$APK_FILE" ]; then
+            echo "::error::Built APK not found!"
+            exit 1
+          fi
+          EXPECTED_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/ {gsub(/:/,"",$2); print tolower($2); exit}')
+          APKSIGNER_BIN=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER_BIN" ]; then
+            ACTUAL_SHA256=$("$APKSIGNER_BIN" verify --print-certs "$APK_FILE" | awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}')
+          else
+            ACTUAL_SHA256=$(keytool -printcert -jarfile "$APK_FILE" | awk '/SHA256:/ {gsub(/:/,"",$2); print tolower($2); exit}')
+          fi
+          echo "Expected SHA256: $EXPECTED_SHA256"
+          echo "Actual   SHA256: $ACTUAL_SHA256"
+          if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
+            echo "::error::APK signing certificate does not match debug.keystore!"
+            exit 1
+          fi
 
       - name: Prepare APK for Release
         if: steps.meta.outputs.SHOULD_RUN == 'true'

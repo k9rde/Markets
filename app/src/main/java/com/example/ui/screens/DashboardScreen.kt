@@ -115,7 +115,7 @@ fun DashboardScreen(
     onScanBarcode: () -> Unit,
     onLockNow: () -> Unit,
     onSyncIraqiUsdFromSite: () -> Unit,
-    onAddProduct: () -> Unit,
+    onAddProduct: (ProductCategory?) -> Unit,
     onNavigateTab: (MainTab) -> Unit,
     onJumpToAlerts: (InventoryFilter) -> Unit,
     onJumpToInventory: (InventoryFilter, ProductCategory?) -> Unit,
@@ -460,7 +460,7 @@ fun DashboardScreen(
                                 label = "إضافة صنف",
                                 icon = Icons.Filled.Add,
                                 tint = MaterialTheme.colorScheme.primary,
-                                onClick = onAddProduct,
+                                onClick = { onAddProduct(null) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("dashboard_add_product")
@@ -929,7 +929,7 @@ fun DashboardScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Surface(
-                                        onClick = onAddProduct,
+                                        onClick = { onAddProduct(activeDept) },
                                         color = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
                                         shape = RoundedCornerShape(12.dp)

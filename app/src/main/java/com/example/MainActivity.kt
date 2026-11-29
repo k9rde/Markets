@@ -156,7 +156,8 @@ fun AppContent(
                     currentUserId = user.uid,
                     settingsRepository = settingsRepository,
                     isGuestMode = false,
-                    onLockAppStartup = { isStartupUnlocked = false }
+                    onLockAppStartup = { isStartupUnlocked = false },
+                    onMarkStartupUnlocked = { isStartupUnlocked = true }
                 )
             }
         }
@@ -167,7 +168,8 @@ fun AppContent(
                     settingsRepository = settingsRepository,
                     isGuestMode = true,
                     onExitGuest = { isGuestMode = false },
-                    onLockAppStartup = { isStartupUnlocked = false }
+                    onLockAppStartup = { isStartupUnlocked = false },
+                    onMarkStartupUnlocked = { isStartupUnlocked = true }
                 )
             }
         }

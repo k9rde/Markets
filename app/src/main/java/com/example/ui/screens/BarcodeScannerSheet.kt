@@ -166,7 +166,7 @@ fun BarcodeScannerDialog(
                                     onClick = {
                                         val next = !torchEnabled
                                         torchEnabled = next
-                                        boundCamera?.cameraControl?.enableTorch(next)
+                                        runCatching { boundCamera?.cameraControl?.enableTorch(next) }
                                     },
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -367,21 +367,19 @@ private fun CameraBarcodePreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val handled = remember { AtomicBoolean(false) }
     val currentOnCameraBound by rememberUpdatedState(onCameraBound)
     val currentOnCameraError by rememberUpdatedState(onCameraError)
     val currentOnDetected by rememberUpdatedState(onDetected)
 
-    val barcodeScanner = remember {
-        val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
-            .build()
-        BarcodeScanning.getClient(options)
-    }
-
     DisposableEffect(lifecycleOwner) {
         val isDisposed = AtomicBoolean(false)
+        val analysisExecutor = Executors.newSingleThreadExecutor()
+        val barcodeScanner = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                .build()
+        )
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var cameraProvider: ProcessCameraProvider? = null
 

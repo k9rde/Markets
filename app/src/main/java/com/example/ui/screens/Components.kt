@@ -108,6 +108,7 @@ import com.example.model.InventoryItem
 import com.example.model.ProductCategory
 import com.example.ui.BatchMetaInfo
 import com.example.ui.theme.LocalAlertColors
+import com.example.utils.NumberInputUtils
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Calendar
@@ -721,6 +722,7 @@ fun AddEditProductSheet(
     existingItem: InventoryItem?,
     templateItemForNewBatch: InventoryItem? = null,
     initialScannedBarcode: String = "",
+    defaultCategory: ProductCategory? = null,
     onLookupBarcodeTemplate: (String) -> InventoryItem? = { null },
     currencySymbol: String = "د.ع",
     earlyWarningDays: Long = 14L,
@@ -748,7 +750,7 @@ fun AddEditProductSheet(
         mutableStateOf(seed?.barcode?.takeIf { it.isNotBlank() } ?: initialScannedBarcode)
     }
     var selectedCategory by remember {
-        mutableStateOf(seed?.categoryEnum() ?: ProductCategory.SWEETS)
+        mutableStateOf(seed?.categoryEnum() ?: defaultCategory ?: ProductCategory.SWEETS)
     }
     var unit by remember { mutableStateOf(seed?.unit ?: "حبة") }
     var quantityText by remember { mutableStateOf((existingItem?.quantity ?: 10L).toString()) }
@@ -911,8 +913,8 @@ fun AddEditProductSheet(
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { input ->
-                        if (input.all { it.isDigit() } && input.length <= 7) {
-                            quantityText = input
+                        NumberInputUtils.filterIntegerInput(input, maxLength = 7)?.let { clean ->
+                            quantityText = clean
                             validationError = null
                         }
                     },
@@ -926,8 +928,8 @@ fun AddEditProductSheet(
                 OutlinedTextField(
                     value = minStockText,
                     onValueChange = { input ->
-                        if (input.all { it.isDigit() } && input.length <= 7) {
-                            minStockText = input
+                        NumberInputUtils.filterIntegerInput(input, maxLength = 7)?.let { clean ->
+                            minStockText = clean
                             validationError = null
                         }
                     },
@@ -945,8 +947,8 @@ fun AddEditProductSheet(
                 OutlinedTextField(
                     value = costPriceText,
                     onValueChange = { input ->
-                        if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 10) {
-                            costPriceText = input
+                        NumberInputUtils.filterDecimalInput(input, maxLength = 10)?.let { clean ->
+                            costPriceText = clean
                         }
                     },
                     label = { Text("سعر التكلفة ($currencySymbol)") },
@@ -957,8 +959,8 @@ fun AddEditProductSheet(
                 OutlinedTextField(
                     value = sellingPriceText,
                     onValueChange = { input ->
-                        if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 10) {
-                            sellingPriceText = input
+                        NumberInputUtils.filterDecimalInput(input, maxLength = 10)?.let { clean ->
+                            sellingPriceText = clean
                         }
                     },
                     label = { Text("سعر البيع ($currencySymbol)") },
@@ -968,8 +970,8 @@ fun AddEditProductSheet(
                 )
             }
 
-            val parsedCost = costPriceText.toDoubleOrNull() ?: 0.0
-            val parsedSell = sellingPriceText.toDoubleOrNull() ?: 0.0
+            val parsedCost = NumberInputUtils.parseDoubleOrNull(costPriceText) ?: 0.0
+            val parsedSell = NumberInputUtils.parseDoubleOrNull(sellingPriceText) ?: 0.0
             if (parsedCost > 0.0 && parsedSell > 0.0) {
                 val unitProfit = parsedSell - parsedCost
                 val marginPct = (unitProfit / parsedCost) * 100.0
@@ -1138,10 +1140,10 @@ fun AddEditProductSheet(
             Button(
                 onClick = {
                     val trimmedName = name.trim()
-                    val qty = quantityText.toLongOrNull()
-                    val minStk = minStockText.toLongOrNull()
-                    val cost = costPriceText.ifBlank { "0" }.toDoubleOrNull()
-                    val sell = sellingPriceText.ifBlank { "0" }.toDoubleOrNull()
+                    val qty = NumberInputUtils.parseLongOrNull(quantityText)
+                    val minStk = NumberInputUtils.parseLongOrNull(minStockText)
+                    val cost = NumberInputUtils.parseDoubleOrNull(costPriceText.ifBlank { "0" })
+                    val sell = NumberInputUtils.parseDoubleOrNull(sellingPriceText.ifBlank { "0" })
 
                     when {
                         trimmedName.isEmpty() -> validationError = "يرجى إدخال اسم المنتج"

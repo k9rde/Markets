@@ -100,7 +100,10 @@ import com.example.data.local.GuestInventoryDatabase
 import com.example.data.local.LocalInventoryRepository
 import com.example.model.DebtRecord
 import com.example.model.ExpenseRecord
+import com.example.model.ExpiryAlertLevel
+import com.example.model.ExpiryEvaluator
 import com.example.model.InventoryItem
+import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import com.example.notifications.ExpiryNotificationHelper
 import com.example.ui.screens.AddEditDebtSheet
@@ -127,7 +130,8 @@ fun MainAppScaffold(
     settingsRepository: SettingsRepository,
     isGuestMode: Boolean = false,
     onExitGuest: () -> Unit = {},
-    onLockAppStartup: () -> Unit = {}
+    onLockAppStartup: () -> Unit = {},
+    onMarkStartupUnlocked: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -189,6 +193,7 @@ fun MainAppScaffold(
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var templateBatchItem by remember { mutableStateOf<InventoryItem?>(null) }
     var initialScannedBarcode by remember { mutableStateOf("") }
+    var initialProductCategory by remember { mutableStateOf<ProductCategory?>(null) }
     var showQuickBarcodeScanner by remember { mutableStateOf(false) }
 
     var showAddEditDebtSheet by remember { mutableStateOf(false) }
@@ -229,14 +234,31 @@ fun MainAppScaffold(
 
     LaunchedEffect(itemsState, settings) {
         val loaded = (itemsState as? UiState.Success)?.data
-        if (loaded != null && !hasNotifiedOnSession && settings.autoNotifyOnStart && summary.urgentAlertsCount > 0) {
+        if (loaded != null && !hasNotifiedOnSession && settings.autoNotifyOnStart) {
+            val todayMillis = ExpiryEvaluator.todayUtcMidnightMillis()
+            val earlyDays = settings.earlyWarningDays.toLong()
+            val finalDays = settings.finalWarningDays.toLong()
+            val hasUrgentAlerts = loaded.any { item ->
+                if (item.quantity <= 0L) return@any false
+                val level = ExpiryEvaluator.evaluate(
+                    expirationDateMillis = item.expirationDateMillis,
+                    referenceTodayUtcMillis = todayMillis,
+                    earlyWarningDays = earlyDays,
+                    finalWarningDays = finalDays
+                ).level
+                level == ExpiryAlertLevel.EXPIRED ||
+                    level == ExpiryAlertLevel.FINAL_WARNING_1_WEEK ||
+                    level == ExpiryAlertLevel.WARNING_2_WEEKS
+            }
             hasNotifiedOnSession = true
-            ExpiryNotificationHelper.dispatchExpiryAlerts(
-                context = context,
-                items = loaded,
-                earlyWarningDays = settings.earlyWarningDays.toLong(),
-                finalWarningDays = settings.finalWarningDays.toLong()
-            )
+            if (hasUrgentAlerts) {
+                ExpiryNotificationHelper.dispatchExpiryAlerts(
+                    context = context,
+                    items = loaded,
+                    earlyWarningDays = earlyDays,
+                    finalWarningDays = finalDays
+                )
+            }
         }
     }
 
@@ -403,6 +425,7 @@ fun MainAppScaffold(
                                     editingItem = null
                                     templateBatchItem = null
                                     initialScannedBarcode = ""
+                                    initialProductCategory = if (selectedTab == MainTab.INVENTORY) selectedCategory else null
                                     showAddEditProductSheet = true
                                 },
                                 shape = RoundedCornerShape(18.dp),
@@ -611,6 +634,7 @@ fun MainAppScaffold(
                                 onSelectThemeMode = viewModel::updateThemeMode,
                                 onEnableAppLock = { pin, scopeMode ->
                                     isSensitiveUnlocked = true
+                                    onMarkStartupUnlocked()
                                     viewModel.enableAppLock(pin, scopeMode)
                                 },
                                 onChangeAppLockPin = viewModel::changeAppLockPin,
@@ -619,7 +643,12 @@ fun MainAppScaffold(
                                     viewModel.disableAppLock()
                                 },
                                 onToggleBiometric = viewModel::updateBiometricEnabled,
-                                onSelectLockScope = viewModel::updateLockScope,
+                                onSelectLockScope = { scopeMode ->
+                                    if (scopeMode == AppLockScope.APP_STARTUP) {
+                                        onMarkStartupUnlocked()
+                                    }
+                                    viewModel.updateLockScope(scopeMode)
+                                },
                                 onLoadStarterPack = viewModel::loadStarterSamplePack,
                                 appUpdateState = appUpdateState,
                                 onCheckForAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
@@ -694,10 +723,11 @@ fun MainAppScaffold(
                                         }
                                     },
                                     onSyncIraqiUsdFromSite = { viewModel.syncIraqiUsdRateFromSite(silent = false) },
-                                    onAddProduct = {
+                                    onAddProduct = { preselectedCategory ->
                                         editingItem = null
                                         templateBatchItem = null
                                         initialScannedBarcode = ""
+                                        initialProductCategory = preselectedCategory
                                         showAddEditProductSheet = true
                                     },
                                     onNavigateTab = { viewModel.selectTab(it) },
@@ -707,6 +737,7 @@ fun MainAppScaffold(
                                         editingItem = item
                                         templateBatchItem = null
                                         initialScannedBarcode = ""
+                                        initialProductCategory = null
                                         showAddEditProductSheet = true
                                     },
                                     onDisposeExpired = { item ->
@@ -755,18 +786,21 @@ fun MainAppScaffold(
                                         editingItem = null
                                         templateBatchItem = null
                                         initialScannedBarcode = ""
+                                        initialProductCategory = selectedCategory
                                         showAddEditProductSheet = true
                                     },
                                     onAddBatch = { template ->
                                         editingItem = null
                                         templateBatchItem = template
                                         initialScannedBarcode = ""
+                                        initialProductCategory = null
                                         showAddEditProductSheet = true
                                     },
                                     onEditProduct = { item ->
                                         editingItem = item
                                         templateBatchItem = null
                                         initialScannedBarcode = ""
+                                        initialProductCategory = null
                                         showAddEditProductSheet = true
                                     },
                                     onDeleteProduct = viewModel::deleteProduct,
@@ -782,6 +816,7 @@ fun MainAppScaffold(
                                     isSaving = isMutating,
                                     currencySymbol = settings.currencySymbol,
                                     onUpdateDraft = viewModel::updateStocktakeDraft,
+                                    onClearDraft = viewModel::clearStocktakeDraft,
                                     onMarkAllVisibleMatched = viewModel::markAllVisibleMatched,
                                     onClearDrafts = viewModel::clearStocktakeDrafts,
                                     onCommitSession = viewModel::commitStocktakeSession,
@@ -880,6 +915,7 @@ fun MainAppScaffold(
             existingItem = editingItem,
             templateItemForNewBatch = templateBatchItem,
             initialScannedBarcode = initialScannedBarcode,
+            defaultCategory = initialProductCategory,
             onLookupBarcodeTemplate = viewModel::findTemplateByBarcode,
             currencySymbol = settings.currencySymbol,
             earlyWarningDays = settings.earlyWarningDays.toLong(),
@@ -890,6 +926,7 @@ fun MainAppScaffold(
                 editingItem = null
                 templateBatchItem = null
                 initialScannedBarcode = ""
+                initialProductCategory = null
             },
             onSave = { draft ->
                 viewModel.saveProduct(editingItem, draft) {
@@ -897,6 +934,7 @@ fun MainAppScaffold(
                     editingItem = null
                     templateBatchItem = null
                     initialScannedBarcode = ""
+                    initialProductCategory = null
                 }
             }
         )

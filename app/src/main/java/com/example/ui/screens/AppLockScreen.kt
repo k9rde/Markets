@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.example.data.SettingsRepository
+import com.example.utils.NumberInputUtils
 
 private fun Context.findFragmentActivity(): FragmentActivity? {
     var current: Context? = this
@@ -394,8 +395,8 @@ fun PinSetupDialog(
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { input ->
-                        if (input.all { it.isDigit() } && input.length <= 4) {
-                            pin = input
+                        NumberInputUtils.filterIntegerInput(input, maxLength = 4)?.let { clean ->
+                            pin = clean
                             errorText = null
                         }
                     },
@@ -410,8 +411,8 @@ fun PinSetupDialog(
                 OutlinedTextField(
                     value = confirmPin,
                     onValueChange = { input ->
-                        if (input.all { it.isDigit() } && input.length <= 4) {
-                            confirmPin = input
+                        NumberInputUtils.filterIntegerInput(input, maxLength = 4)?.let { clean ->
+                            confirmPin = clean
                             errorText = null
                         }
                     },

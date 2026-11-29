@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.auth.isCloudSignInConfigured
 import com.example.auth.isFirebaseAvailable
 import com.example.auth.safeFirebaseAuth
+import com.example.data.ApkInstallStatus
 import com.example.data.AppUpdateService
 import com.example.data.IraqiFxService
 import com.example.data.local.GUEST_USER_ID
@@ -12,6 +13,8 @@ import com.example.data.local.GuestInventoryDatabase
 import com.example.data.local.LocalInventoryRepository
 import com.example.model.InventoryItem
 import com.example.model.ProductCategory
+import com.example.model.StockActionType
+import com.example.utils.NumberInputUtils
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -136,5 +139,101 @@ class ExampleRobolectricTest {
             ),
             release.changelogLines
         )
+    }
+
+    @Test
+    fun `NumberInputUtils normalizes Arabic-Indic and Persian digits and decimal separators`() {
+        assertEquals("123456", NumberInputUtils.filterIntegerInput("١٢٣٤٥٦"))
+        assertEquals("7890", NumberInputUtils.filterIntegerInput("۷۸۹۰"))
+        assertNull(NumberInputUtils.filterIntegerInput("١٢a"))
+
+        assertEquals("1500.75", NumberInputUtils.filterDecimalInput("١٥٠٠٫٧٥"))
+        assertEquals("42.5", NumberInputUtils.filterDecimalInput("۴۲,۵"))
+        assertNull(NumberInputUtils.filterDecimalInput("12.345"))
+
+        assertEquals(1500.75, NumberInputUtils.parseDoubleOrNull("١٥٠٠٫٧٥")!!, 0.001)
+        assertEquals(250L, NumberInputUtils.parseLongOrNull("٢٥٠"))
+        assertNull(NumberInputUtils.parseDoubleOrNull("."))
+    }
+
+    @Test
+    fun `app update archive compatibility detects signature mismatch and version downgrade`() {
+        val pkg = "com.aistudio.marketinventory.kqxmrw"
+        assertEquals(
+            ApkInstallStatus.COMPATIBLE,
+            AppUpdateService.evaluateArchiveCompatibility(
+                expectedPackageName = pkg,
+                archivePackageName = pkg,
+                archiveVersionCode = 1005L,
+                installedVersionCode = 1004L,
+                archiveCertSha256 = "ABC123",
+                installedCertSha256 = "abc123"
+            )
+        )
+        assertEquals(
+            ApkInstallStatus.SIGNATURE_MISMATCH,
+            AppUpdateService.evaluateArchiveCompatibility(
+                expectedPackageName = pkg,
+                archivePackageName = pkg,
+                archiveVersionCode = 1005L,
+                installedVersionCode = 1004L,
+                archiveCertSha256 = "DEAD",
+                installedCertSha256 = "BEEF"
+            )
+        )
+        assertEquals(
+            ApkInstallStatus.VERSION_DOWNGRADE,
+            AppUpdateService.evaluateArchiveCompatibility(
+                expectedPackageName = pkg,
+                archivePackageName = pkg,
+                archiveVersionCode = 100L,
+                installedVersionCode = 1004L,
+                archiveCertSha256 = "ABC",
+                installedCertSha256 = "ABC"
+            )
+        )
+        assertEquals(
+            ApkInstallStatus.PACKAGE_MISMATCH,
+            AppUpdateService.evaluateArchiveCompatibility(
+                expectedPackageName = pkg,
+                archivePackageName = "com.other.app",
+                archiveVersionCode = 1005L,
+                installedVersionCode = 1004L,
+                archiveCertSha256 = "ABC",
+                installedCertSha256 = "ABC"
+            )
+        )
+    }
+
+    @Test
+    fun `local repository uses stored quantity for audit log diffs`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = GuestInventoryDatabase.getInstance(context)
+        val repo = LocalInventoryRepository(db)
+        val item = InventoryItem(
+            name = "تمر اختبار",
+            barcode = "628100188888",
+            category = ProductCategory.SWEETS.name,
+            unit = "علبة",
+            quantity = 20L,
+            minStock = 4L,
+            costPrice = 1000.0,
+            sellingPrice = 1500.0,
+            productionDateMillis = 1_700_000_000_000L,
+            expirationDateMillis = 1_800_000_000_000L
+        )
+        assertTrue(repo.addItem(item).isSuccess)
+        val saved = repo.observeInventoryItems(GUEST_USER_ID).first()
+            .first { it.barcode == "628100188888" }
+
+        assertTrue(repo.adjustStockQuantity(saved, 25L, StockActionType.STOCK_IN, "توريد").isSuccess)
+        // Pass stale 'saved' (qty 20) again while DB now has 25 -> diff should be -5 (from 25 -> 20), not 0!
+        assertTrue(repo.adjustStockQuantity(saved, 20L, StockActionType.STOCK_OUT, "صرف").isSuccess)
+
+        val logs = repo.observeAuditLogs(GUEST_USER_ID).first()
+            .filter { it.itemId == saved.id && it.actionType == StockActionType.STOCK_OUT.name }
+        assertTrue(logs.isNotEmpty())
+        assertEquals(25L, logs.first().previousQty)
+        assertEquals(-5L, logs.first().difference)
     }
 }

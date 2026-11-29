@@ -78,6 +78,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import com.example.utils.NumberInputUtils
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.DebtRecord
@@ -465,7 +466,8 @@ private fun DebtItemCard(
                             text = debt.personName,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             color = accentColor.copy(alpha = 0.14f),
@@ -658,8 +660,8 @@ private fun DebtPaymentDialog(
                 OutlinedTextField(
                     value = payText,
                     onValueChange = { input ->
-                        if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 12) {
-                            payText = input
+                        NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
+                            payText = clean
                             errorText = null
                         }
                     },
@@ -687,9 +689,9 @@ private fun DebtPaymentDialog(
         },
         confirmButton = {
             Button(onClick = {
-                val payment = payText.toDoubleOrNull()
+                val payment = NumberInputUtils.parseDoubleOrNull(payText)
                 if (payment == null || payment <= 0.0 || payment > remaining + 0.01) {
-                    errorText = "أدخل مبلغاً بين ١ و ${formatNumber(remaining)}"
+                    errorText = "أدخل مبلغاً صحيحاً لا يتجاوز ${formatNumber(remaining)}"
                 } else {
                     val newPaid = (debt.paidAmount + payment).coerceAtMost(debt.totalAmount)
                     onConfirmNewPaidTotal(newPaid)
@@ -792,8 +794,8 @@ fun AddEditDebtSheet(
                 OutlinedTextField(
                     value = totalAmountText,
                     onValueChange = { input ->
-                        if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 12) {
-                            totalAmountText = input
+                        NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
+                            totalAmountText = clean
                             validationError = null
                         }
                     },
@@ -808,8 +810,8 @@ fun AddEditDebtSheet(
                 OutlinedTextField(
                     value = paidAmountText,
                     onValueChange = { input ->
-                        if (input.matches(Regex("^\\d*\\.?\\d{0,2}$")) && input.length <= 12) {
-                            paidAmountText = input
+                        NumberInputUtils.filterDecimalInput(input, maxLength = 12)?.let { clean ->
+                            paidAmountText = clean
                             validationError = null
                         }
                     },
@@ -861,8 +863,8 @@ fun AddEditDebtSheet(
             Button(
                 onClick = {
                     val trimmedName = personName.trim()
-                    val total = totalAmountText.toDoubleOrNull()
-                    val paid = paidAmountText.ifBlank { "0" }.toDoubleOrNull()
+                    val total = NumberInputUtils.parseDoubleOrNull(totalAmountText)
+                    val paid = NumberInputUtils.parseDoubleOrNull(paidAmountText.ifBlank { "0" })
                     when {
                         trimmedName.isEmpty() -> validationError = "يرجى إدخال اسم الزبون أو المورد"
                         total == null || total <= 0.0 -> validationError = "يرجى إدخال مبلغ صحيح أكبر من صفر"

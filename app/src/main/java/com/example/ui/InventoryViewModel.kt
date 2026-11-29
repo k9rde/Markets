@@ -525,6 +525,12 @@ class InventoryViewModel(
         }
     }
 
+    fun clearStocktakeDraft(itemId: String) {
+        if (_stocktakeDrafts.value.containsKey(itemId)) {
+            _stocktakeDrafts.value = _stocktakeDrafts.value - itemId
+        }
+    }
+
     fun markAllVisibleMatched(items: List<InventoryItem>) {
         if (items.isEmpty()) return
         val updated = _stocktakeDrafts.value.toMutableMap()

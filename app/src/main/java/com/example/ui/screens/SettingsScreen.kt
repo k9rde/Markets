@@ -106,6 +106,7 @@ import com.example.data.SettingsRepository
 import com.example.model.DebtRecord
 import com.example.model.ExpenseRecord
 import com.example.model.InventoryItem
+import com.example.utils.NumberInputUtils
 import com.example.utils.ReportExporter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -690,7 +691,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        val inputAmount = converterAmountText.toDoubleOrNull() ?: 0.0
+                        val inputAmount = NumberInputUtils.parseDoubleOrNull(converterAmountText) ?: 0.0
                         val convertedResult = if (convertUsdToIqd) {
                             inputAmount * settings.iraqiRatePerOneUsd
                         } else {
@@ -705,8 +706,8 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = converterAmountText,
                                 onValueChange = { raw ->
-                                    if (raw.matches(Regex("^\\d*\\.?\\d{0,2}$")) && raw.length <= 12) {
-                                        converterAmountText = raw
+                                    NumberInputUtils.filterDecimalInput(raw, maxLength = 12)?.let {
+                                        converterAmountText = it
                                     }
                                 },
                                 label = { Text(if (convertUsdToIqd) "المبلغ ($)" else "المبلغ (د.ع)") },
@@ -1123,7 +1124,9 @@ fun SettingsScreen(
                         title = if (hasNewUpdate) "تحديث التطبيق متوفر الآن" else "التحديث المباشر من داخل التطبيق",
                         subtitle = updateSubtitle,
                         trailingText = updateTrailing,
-                        onClick = onCheckForAppUpdate,
+                        onClick = {
+                            if (hasNewUpdate) onOpenWhatsNewDialog() else onCheckForAppUpdate()
+                        },
                         modifier = Modifier.testTag("settings_check_update_button")
                     )
 
@@ -1273,7 +1276,7 @@ fun SettingsScreen(
         var draftRateText by remember(settings.iraqiUsdRatePer100) {
             mutableStateOf(settings.iraqiUsdRatePer100.toLong().toString())
         }
-        val parsedRate = draftRateText.toDoubleOrNull()
+        val parsedRate = NumberInputUtils.parseDoubleOrNull(draftRateText)
         val isRateValid = parsedRate != null &&
             parsedRate in SettingsRepository.MIN_IRAQI_USD_RATE_PER_100..SettingsRepository.MAX_IRAQI_USD_RATE_PER_100
         AlertDialog(
@@ -1289,7 +1292,9 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = draftRateText,
                         onValueChange = { raw ->
-                            draftRateText = raw.filter { it.isDigit() }.take(7)
+                            NumberInputUtils.filterIntegerInput(raw, maxLength = 7)?.let {
+                                draftRateText = it
+                            }
                         },
                         label = { Text("سعر 100$ (د.ع)") },
                         placeholder = { Text("مثال: 150000") },
