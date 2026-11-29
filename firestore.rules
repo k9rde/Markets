@@ -28,6 +28,22 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isStoreMember(storeOwnerId) {
+      return isOwner(storeOwnerId) || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/stores/$(storeOwnerId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/stores/$(storeOwnerId)).data.memberUids
+      );
+    }
+
+    function isStoreEditor(storeOwnerId) {
+      return isOwner(storeOwnerId) || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/stores/$(storeOwnerId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/stores/$(storeOwnerId)).data.editorUids
+      );
+    }
+
     function isValidCategory(category) {
       return category in [
         'SWEETS',
@@ -80,9 +96,77 @@ service cloud.firestore {
       ];
     }
 
-    function isValidInventoryItem(data) {
+    function isValidPartnerRole(role) {
+      return role in ['EDITOR', 'VIEWER'];
+    }
+
+    function isValidStoreRole(role) {
+      return role in ['OWNER', 'EDITOR', 'VIEWER'];
+    }
+
+    function isValidUserMembership(data, userId) {
       return data.userId is string &&
+             data.userId == userId &&
              data.userId == request.auth.uid &&
+             data.activeStoreId is string &&
+             isValidId(data.activeStoreId) &&
+             data.role is string &&
+             isValidStoreRole(data.role) &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedStore(data, storeId) {
+      return data.ownerUid is string &&
+             data.ownerUid == storeId &&
+             isValidId(data.ownerUid) &&
+             data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 60 &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 10 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 15 && data.memberUids[0] is string &&
+             data.editorUids is list && data.editorUids.size() >= 1 && data.editorUids.size() <= 15 && data.editorUids[0] is string &&
+             data.memberRoles is map && data.memberRoles.size() >= 1 && data.memberRoles.size() <= 15 &&
+             data.memberNames is map && data.memberNames.size() >= 1 && data.memberNames.size() <= 15 &&
+             data.ownerUid in data.memberUids &&
+             data.ownerUid in data.editorUids &&
+             data.memberRoles[data.ownerUid] == 'OWNER' &&
+             (!('lastInviteKey' in data) || (data.lastInviteKey is string && data.lastInviteKey.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStoreInvite(data) {
+      return data.storeId is string && isValidId(data.storeId) &&
+             data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.storeId == data.ownerUid &&
+             data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 60 &&
+             data.role is string && isValidPartnerRole(data.role) &&
+             data.codeHint is string && data.codeHint.size() >= 1 && data.codeHint.size() <= 32 &&
+             data.active is bool &&
+             data.singleUse is bool &&
+             data.usedByUid is string && data.usedByUid.size() <= 128 &&
+             data.expiresAtMillis is int && data.expiresAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function invitePath(inviteKey) {
+      return /databases/$(database)/documents/store_invites/$(inviteKey);
+    }
+
+    function isValidActiveInviteForStore(inviteKey, storeId) {
+      return exists(invitePath(inviteKey)) &&
+             get(invitePath(inviteKey)).data.storeId == storeId &&
+             get(invitePath(inviteKey)).data.active == true &&
+             (
+               get(invitePath(inviteKey)).data.expiresAtMillis == 0 ||
+               request.time.toMillis() < get(invitePath(inviteKey)).data.expiresAtMillis
+             );
+    }
+
+    function isValidInventoryItem(data, storeOwnerId) {
+      return data.userId is string &&
+             data.userId == storeOwnerId &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
              data.category is string && isValidCategory(data.category) &&
@@ -98,13 +182,15 @@ service cloud.firestore {
              (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100)) &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
              (!('lastCountedAtMillis' in data) || (data.lastCountedAtMillis is int && data.lastCountedAtMillis >= 0)) &&
+             (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+             (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 100)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    function isValidAuditLog(data) {
+    function isValidAuditLog(data, storeOwnerId) {
       return data.userId is string &&
-             data.userId == request.auth.uid &&
+             data.userId == storeOwnerId &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
              data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
@@ -114,12 +200,14 @@ service cloud.firestore {
              data.difference is int && data.difference >= -1000000 && data.difference <= 1000000 &&
              (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 64)) &&
              (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+             (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 100)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    function isValidDebtRecord(data) {
+    function isValidDebtRecord(data, storeOwnerId) {
       return data.userId is string &&
-             data.userId == request.auth.uid &&
+             data.userId == storeOwnerId &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 120 &&
              data.debtType is string && isValidDebtType(data.debtType) &&
@@ -128,29 +216,267 @@ service cloud.firestore {
              data.dueDateMillis is int && data.dueDateMillis >= 0 &&
              (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 30)) &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+             (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 100)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    function isValidExpenseRecord(data) {
+    function isValidExpenseRecord(data, storeOwnerId) {
       return data.userId is string &&
-             data.userId == request.auth.uid &&
+             data.userId == storeOwnerId &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              data.category is string && isValidExpenseCategory(data.category) &&
              (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000 &&
              data.expenseDateMillis is int && data.expenseDateMillis > 0 &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+             (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 100)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // --- USER INVENTORY ITEMS ---
-    match /users/{userId}/inventory_items/{itemId} {
-      allow get: if isOwner(userId) && isValidId(itemId);
-      allow list: if isOwner(userId);
+    // --- USER ACTIVE STORE POINTER ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
 
       allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'activeStoreId',
+                         'role',
+                         'displayName',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'activeStoreId',
+                         'role',
+                         'displayName',
+                         'updatedAt'
+                       ]) &&
+                       isValidUserMembership(incoming(), userId) &&
+                       (
+                         incoming().activeStoreId == userId ||
+                         (
+                           existsAfter(/databases/$(database)/documents/stores/$(incoming().activeStoreId)) &&
+                           userId in getAfter(/databases/$(database)/documents/stores/$(incoming().activeStoreId)).data.memberUids
+                         )
+                       );
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserMembership(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activeStoreId',
+                         'role',
+                         'displayName',
+                         'updatedAt'
+                       ]) &&
+                       (
+                         incoming().activeStoreId == userId ||
+                         (
+                           existsAfter(/databases/$(database)/documents/stores/$(incoming().activeStoreId)) &&
+                           userId in getAfter(/databases/$(database)/documents/stores/$(incoming().activeStoreId)).data.memberUids
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // --- SHARED STORES ---
+    match /stores/{storeId} {
+      allow get: if isSignedIn() &&
+                    isValidId(storeId) &&
+                    (request.auth.uid == storeId || (resource != null && request.auth.uid in existing().memberUids));
+
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == storeId &&
+                       isValidId(storeId) &&
+                       incoming().keys().hasAll([
+                         'ownerUid',
+                         'storeName',
+                         'currencySymbol',
+                         'memberUids',
+                         'editorUids',
+                         'memberRoles',
+                         'memberNames',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid',
+                         'storeName',
+                         'currencySymbol',
+                         'memberUids',
+                         'editorUids',
+                         'memberRoles',
+                         'memberNames',
+                         'lastInviteKey',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidSharedStore(incoming(), storeId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(storeId) &&
+                       isValidSharedStore(incoming(), storeId) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Store owner manages store metadata, partner roles, or removes partners
+                         (
+                           request.auth.uid == existing().ownerUid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'storeName',
+                             'currencySymbol',
+                             'memberUids',
+                             'editorUids',
+                             'memberRoles',
+                             'memberNames',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Partner joins store using exact two-factor inviteKey = SHA256(inviteCode :: ownerPin)
+                         (
+                           request.auth.uid != existing().ownerUid &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids',
+                             'editorUids',
+                             'memberRoles',
+                             'memberNames',
+                             'lastInviteKey',
+                             'updatedAt'
+                           ]) &&
+                           'lastInviteKey' in incoming() &&
+                           isValidId(incoming().lastInviteKey) &&
+                           isValidActiveInviteForStore(incoming().lastInviteKey, storeId) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberRoles.diff(existing().memberRoles).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().memberRoles[request.auth.uid] == get(invitePath(incoming().lastInviteKey)).data.role &&
+                           (
+                             (
+                               get(invitePath(incoming().lastInviteKey)).data.role == 'EDITOR' &&
+                               request.auth.uid in incoming().editorUids &&
+                               incoming().editorUids.hasAll(existing().editorUids) &&
+                               incoming().editorUids.size() == existing().editorUids.size() + 1
+                             ) ||
+                             (
+                               get(invitePath(incoming().lastInviteKey)).data.role == 'VIEWER' &&
+                               !(request.auth.uid in incoming().editorUids) &&
+                               incoming().editorUids == existing().editorUids
+                             )
+                           )
+                         ) ||
+                         // Action 3: Partner leaves the shared store voluntarily
+                         (
+                           request.auth.uid != existing().ownerUid &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids',
+                             'editorUids',
+                             'memberRoles',
+                             'memberNames',
+                             'updatedAt'
+                           ]) &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           !(request.auth.uid in incoming().editorUids) &&
+                           !(request.auth.uid in incoming().memberRoles) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           existing().memberUids.size() == incoming().memberUids.size() + 1 &&
+                           incoming().memberRoles.diff(existing().memberRoles).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid]) &&
+                           (
+                             (request.auth.uid in existing().editorUids && existing().editorUids.hasAll(incoming().editorUids) && existing().editorUids.size() == incoming().editorUids.size() + 1) ||
+                             (!(request.auth.uid in existing().editorUids) && incoming().editorUids == existing().editorUids)
+                           )
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(storeId) && request.auth.uid == existing().ownerUid;
+    }
+
+    // --- TWO-FACTOR HARDENED STORE INVITES ---
+    match /store_invites/{inviteKey} {
+      // Only callers who already computed the exact 256-bit SHA256(code :: pin) doc ID can fetch it
+      allow get: if isSignedIn() && isValidId(inviteKey);
+      // Only the store owner can list their own active invites
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteKey) &&
+                       incoming().keys().hasAll([
+                         'storeId',
+                         'ownerUid',
+                         'storeName',
+                         'role',
+                         'codeHint',
+                         'active',
+                         'singleUse',
+                         'usedByUid',
+                         'expiresAtMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'storeId',
+                         'ownerUid',
+                         'storeName',
+                         'role',
+                         'codeHint',
+                         'active',
+                         'singleUse',
+                         'usedByUid',
+                         'expiresAtMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidStoreInvite(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().active == true &&
+                       incoming().usedByUid == '' &&
+                       existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteKey) &&
+                       isValidStoreInvite(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().storeId == existing().storeId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Owner revokes or updates invite active state
+                         (
+                           existing().ownerUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+                         ) ||
+                         // Action 2: Redeeming partner consumes a single-use invite atomically with joining store
+                         (
+                           existing().active == true &&
+                           existing().singleUse == true &&
+                           incoming().active == false &&
+                           incoming().usedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['active', 'usedByUid', 'updatedAt']) &&
+                           request.auth.uid in getAfter(/databases/$(database)/documents/stores/$(existing().storeId)).data.memberUids
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(inviteKey) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- STORE INVENTORY ITEMS (OWNER + AUTHORIZED PARTNERS) ---
+    match /users/{userId}/inventory_items/{itemId} {
+      allow get: if isValidId(itemId) && isStoreMember(userId);
+      allow list: if isStoreMember(userId);
+
+      allow create: if isSignedIn() &&
                        isValidId(itemId) &&
                        incoming().keys().hasAll([
                          'userId',
@@ -182,24 +508,31 @@ service cloud.firestore {
                          'supplierName',
                          'notes',
                          'lastCountedAtMillis',
+                         'updatedByUid',
+                         'updatedByName',
                          'createdAt',
                          'updatedAt'
                        ]) &&
-                       isValidInventoryItem(incoming());
+                       isValidInventoryItem(incoming(), userId) &&
+                       isStoreEditor(userId);
 
-      allow update: if isOwner(userId) &&
+      allow update: if isSignedIn() &&
                        isValidId(itemId) &&
-                       isValidInventoryItem(incoming()) &&
+                       isValidInventoryItem(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt && (
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'quantity',
                            'lastCountedAtMillis',
+                           'updatedByUid',
+                           'updatedByName',
                            'updatedAt'
                          ]) ||
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'quantity',
                            'notes',
+                           'updatedByUid',
+                           'updatedByName',
                            'updatedAt'
                          ]) ||
                          incoming().diff(existing()).affectedKeys().hasOnly([
@@ -217,19 +550,22 @@ service cloud.firestore {
                            'supplierName',
                            'notes',
                            'lastCountedAtMillis',
+                           'updatedByUid',
+                           'updatedByName',
                            'updatedAt'
                          ])
-                       );
+                       ) &&
+                       isStoreEditor(userId);
 
-      allow delete: if isOwner(userId) && isValidId(itemId);
+      allow delete: if isValidId(itemId) && isStoreEditor(userId);
     }
 
-    // --- USER INVENTORY AUDIT LOGS (IMMUTABLE) ---
+    // --- STORE INVENTORY AUDIT LOGS (IMMUTABLE) ---
     match /users/{userId}/audit_logs/{logId} {
-      allow get: if isOwner(userId) && isValidId(logId);
-      allow list: if isOwner(userId);
+      allow get: if isValidId(logId) && isStoreMember(userId);
+      allow list: if isStoreMember(userId);
 
-      allow create: if isOwner(userId) &&
+      allow create: if isSignedIn() &&
                        isValidId(logId) &&
                        incoming().keys().hasAll([
                          'userId',
@@ -251,19 +587,22 @@ service cloud.firestore {
                          'newQty',
                          'difference',
                          'note',
+                         'updatedByUid',
+                         'updatedByName',
                          'createdAt'
                        ]) &&
-                       isValidAuditLog(incoming());
+                       isValidAuditLog(incoming(), userId) &&
+                       isStoreEditor(userId);
 
       allow update, delete: if false;
     }
 
-    // --- USER DEBTS LEDGER ---
+    // --- STORE DEBTS LEDGER ---
     match /users/{userId}/debts/{debtId} {
-      allow get: if isOwner(userId) && isValidId(debtId);
-      allow list: if isOwner(userId);
+      allow get: if isValidId(debtId) && isStoreMember(userId);
+      allow list: if isStoreMember(userId);
 
-      allow create: if isOwner(userId) &&
+      allow create: if isSignedIn() &&
                        isValidId(debtId) &&
                        incoming().keys().hasAll([
                          'userId',
@@ -284,19 +623,24 @@ service cloud.firestore {
                          'paidAmount',
                          'dueDateMillis',
                          'notes',
+                         'updatedByUid',
+                         'updatedByName',
                          'createdAt',
                          'updatedAt'
                        ]) &&
-                       isValidDebtRecord(incoming());
+                       isValidDebtRecord(incoming(), userId) &&
+                       isStoreEditor(userId);
 
-      allow update: if isOwner(userId) &&
+      allow update: if isSignedIn() &&
                        isValidId(debtId) &&
-                       isValidDebtRecord(incoming()) &&
+                       isValidDebtRecord(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt && (
                          // Action 1: Record payment
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'paidAmount',
+                           'updatedByUid',
+                           'updatedByName',
                            'updatedAt'
                          ]) ||
                          // Action 2: Full debt record edit
@@ -308,19 +652,22 @@ service cloud.firestore {
                            'paidAmount',
                            'dueDateMillis',
                            'notes',
+                           'updatedByUid',
+                           'updatedByName',
                            'updatedAt'
                          ])
-                       );
+                       ) &&
+                       isStoreEditor(userId);
 
-      allow delete: if isOwner(userId) && isValidId(debtId);
+      allow delete: if isValidId(debtId) && isStoreEditor(userId);
     }
 
-    // --- USER OPERATING EXPENSES ---
+    // --- STORE OPERATING EXPENSES ---
     match /users/{userId}/expenses/{expenseId} {
-      allow get: if isOwner(userId) && isValidId(expenseId);
-      allow list: if isOwner(userId);
+      allow get: if isValidId(expenseId) && isStoreMember(userId);
+      allow list: if isStoreMember(userId);
 
-      allow create: if isOwner(userId) &&
+      allow create: if isSignedIn() &&
                        isValidId(expenseId) &&
                        incoming().keys().hasAll([
                          'userId',
@@ -338,14 +685,17 @@ service cloud.firestore {
                          'amount',
                          'expenseDateMillis',
                          'notes',
+                         'updatedByUid',
+                         'updatedByName',
                          'createdAt',
                          'updatedAt'
                        ]) &&
-                       isValidExpenseRecord(incoming());
+                       isValidExpenseRecord(incoming(), userId) &&
+                       isStoreEditor(userId);
 
-      allow update: if isOwner(userId) &&
+      allow update: if isSignedIn() &&
                        isValidId(expenseId) &&
-                       isValidExpenseRecord(incoming()) &&
+                       isValidExpenseRecord(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
@@ -354,10 +704,13 @@ service cloud.firestore {
                          'amount',
                          'expenseDateMillis',
                          'notes',
+                         'updatedByUid',
+                         'updatedByName',
                          'updatedAt'
-                       ]);
+                       ]) &&
+                       isStoreEditor(userId);
 
-      allow delete: if isOwner(userId) && isValidId(expenseId);
+      allow delete: if isValidId(expenseId) && isStoreEditor(userId);
     }
   }
 }

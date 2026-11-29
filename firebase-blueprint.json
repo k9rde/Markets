@@ -1,5 +1,175 @@
 {
   "entities": {
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "User's active shared-store pointer and personal store membership metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID matching document ID and request.auth.uid."
+        },
+        "activeStoreId": {
+          "type": "string",
+          "description": "Owner UID of the store workspace currently opened by this user (defaults to userId)."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "OWNER",
+            "EDITOR",
+            "VIEWER"
+          ],
+          "description": "Membership role in the active store."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in partner list."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "activeStoreId",
+        "role",
+        "displayName",
+        "updatedAt"
+      ]
+    },
+    "SharedStore": {
+      "title": "SharedStore",
+      "description": "Shared supermarket workspace allowing real-time synchronization between owner and authorized partners.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Store owner UID matching storeId."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Shared display name of the market."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Shared currency symbol."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 15) of member UIDs permitted to read store data."
+        },
+        "editorUids": {
+          "type": "array",
+          "description": "Bounded list (max 15) of member UIDs permitted to create/update/delete store data."
+        },
+        "memberRoles": {
+          "type": "object",
+          "description": "Map of UID -> OWNER | EDITOR | VIEWER."
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of UID -> display name."
+        },
+        "lastInviteKey": {
+          "type": "string",
+          "description": "SHA-256 invite key used when the latest partner joined."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "storeName",
+        "currencySymbol",
+        "memberUids",
+        "editorUids",
+        "memberRoles",
+        "memberNames",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreInvite": {
+      "title": "StoreInvite",
+      "description": "Two-factor hardened store invitation keyed by SHA-256(inviteCode :: ownerPin).",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "description": "Target storeId (owner UID)."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Store owner UID who created the invite."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Market display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "EDITOR",
+            "VIEWER"
+          ],
+          "description": "Granted partner role."
+        },
+        "codeHint": {
+          "type": "string",
+          "description": "Masked code suffix hint for owner display (never full code or PIN)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this invitation can still be redeemed."
+        },
+        "singleUse": {
+          "type": "boolean",
+          "description": "Whether the invitation auto-deactivates after one partner joins."
+        },
+        "usedByUid": {
+          "type": "string",
+          "description": "UID of the partner who redeemed a single-use invite (empty if unused)."
+        },
+        "expiresAtMillis": {
+          "type": "integer",
+          "description": "Expiration epoch milliseconds (0 means no time expiry)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "storeId",
+        "ownerUid",
+        "storeName",
+        "role",
+        "codeHint",
+        "active",
+        "singleUse",
+        "usedByUid",
+        "expiresAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "InventoryItem": {
       "title": "InventoryItem",
       "description": "A supermarket product batch with stock count, pricing, production date, and expiration date.",
@@ -7,7 +177,7 @@
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Owner UID matching request.auth.uid."
+          "description": "Store owner UID matching path {userId}."
         },
         "name": {
           "type": "string",
@@ -83,6 +253,14 @@
           "type": "integer",
           "description": "Optional timestamp of last physical inventory count in epoch milliseconds."
         },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Optional UID of the member who last created or modified this record."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Optional display name of the member who last created or modified this record."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -116,7 +294,7 @@
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Owner UID matching request.auth.uid."
+          "description": "Store owner UID matching path {userId}."
         },
         "itemId": {
           "type": "string",
@@ -159,6 +337,14 @@
           "type": "string",
           "description": "Optional reason or count note."
         },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Optional UID of the member who recorded this action."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Optional display name of the member who recorded this action."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -183,7 +369,7 @@
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Owner UID matching request.auth.uid."
+          "description": "Store owner UID matching path {userId}."
         },
         "personName": {
           "type": "string",
@@ -217,6 +403,14 @@
           "type": "string",
           "description": "Optional invoice or item notes."
         },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Optional UID of the member who last modified this debt."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Optional display name of the member who last modified this debt."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -246,7 +440,7 @@
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Owner UID matching request.auth.uid."
+          "description": "Store owner UID matching path {userId}."
         },
         "title": {
           "type": "string",
@@ -277,6 +471,14 @@
           "type": "string",
           "description": "Optional expense receipt or extra notes."
         },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Optional UID of the member who last modified this expense."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Optional display name of the member who last modified this expense."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -300,29 +502,47 @@
     }
   },
   "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserMembership"
+      },
+      "description": "Per-user active store pointer and role."
+    },
+    "/stores/{storeId}": {
+      "schema": {
+        "$ref": "#/entities/SharedStore"
+      },
+      "description": "Shared market metadata, partner membership list, and role permissions."
+    },
+    "/store_invites/{inviteKey}": {
+      "schema": {
+        "$ref": "#/entities/StoreInvite"
+      },
+      "description": "Two-factor hardened store invitations keyed by SHA-256(inviteCode :: ownerPin)."
+    },
     "/users/{userId}/inventory_items/{itemId}": {
       "schema": {
         "$ref": "#/entities/InventoryItem"
       },
-      "description": "User-isolated supermarket inventory batches with production and expiration tracking."
+      "description": "Store supermarket inventory batches shared with authorized partners."
     },
     "/users/{userId}/audit_logs/{logId}": {
       "schema": {
         "$ref": "#/entities/AuditLog"
       },
-      "description": "Immutable stocktaking and inventory adjustment history per user."
+      "description": "Immutable stocktaking and inventory adjustment history per store."
     },
     "/users/{userId}/debts/{debtId}": {
       "schema": {
         "$ref": "#/entities/DebtRecord"
       },
-      "description": "User-isolated customer and supplier credit ledger records."
+      "description": "Store customer and supplier credit ledger records shared with authorized partners."
     },
     "/users/{userId}/expenses/{expenseId}": {
       "schema": {
         "$ref": "#/entities/ExpenseRecord"
       },
-      "description": "User-isolated store operating expense records for net profit tracking."
+      "description": "Store operating expense records shared with authorized partners."
     }
   }
 }
