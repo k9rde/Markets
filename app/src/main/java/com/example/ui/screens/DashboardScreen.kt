@@ -162,26 +162,26 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 1. Floating iOS Liquid-Glass Store Identity Pill
         item(key = "dash_header") {
             LiquidGlassPanel(
-                cornerRadius = 26.dp,
+                cornerRadius = 22.dp,
                 tintColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (!userPhotoUrl.isNullOrBlank()) {
@@ -190,7 +190,7 @@ fun DashboardScreen(
                                 contentDescription = "صورة مدير المتجر",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
                             )
@@ -200,9 +200,9 @@ fun DashboardScreen(
                                 contentDescription = settings.storeName,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                             )
                         }
                         Column {
@@ -284,13 +284,13 @@ fun DashboardScreen(
                 // 2. Compact, High-Effectiveness Liquid Glass Alert Center
                 item(key = "dash_alert_radar") {
                     LiquidGlassPanel(
-                        cornerRadius = 24.dp,
+                        cornerRadius = 20.dp,
                         tintColor = if (summary.urgentAlertsCount > 0) alertColors.finalWarning1WeekContent else alertColors.safeContent,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(11.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -332,7 +332,7 @@ fun DashboardScreen(
                                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                                             shape = CircleShape,
                                             modifier = Modifier
-                                                .size(36.dp)
+                                                .size(30.dp)
                                                 .testTag("dashboard_share_alerts")
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -340,7 +340,7 @@ fun DashboardScreen(
                                                     imageVector = Icons.Filled.Share,
                                                     contentDescription = "مشاركة تقرير التنبيهات",
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             }
                                         }
@@ -449,11 +449,11 @@ fun DashboardScreen(
 
                 // 3. iPhone Control-Center Style Quick Actions Glass Dock
                 item(key = "dash_quick_dock") {
-                    LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                    LiquidGlassPanel(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             ControlCenterActionTile(
@@ -514,24 +514,24 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             LiquidGlassPanel(
-                                cornerRadius = 22.dp,
+                                cornerRadius = 18.dp,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { onJumpToInventory(InventoryFilter.ALL, null) }
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.AttachMoney,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = "قيمة المخزون",
@@ -557,25 +557,25 @@ fun DashboardScreen(
                             }
 
                             LiquidGlassPanel(
-                                cornerRadius = 22.dp,
+                                cornerRadius = 18.dp,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { onNavigateTab(MainTab.DEBTS) }
                                     .testTag("dashboard_debts_card")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.AccountBalanceWallet,
                                             contentDescription = null,
                                             tint = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = "ملخص الديون",
@@ -606,7 +606,7 @@ fun DashboardScreen(
                         val netPositive = netEstimatedProfit >= 0.0
                         val netColor = if (netPositive) alertColors.safeContent else alertColors.expiredContent
                         LiquidGlassPanel(
-                            cornerRadius = 20.dp,
+                            cornerRadius = 18.dp,
                             tintColor = netColor,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -616,27 +616,27 @@ fun DashboardScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(10.dp))
                                             .background(netColor.copy(alpha = 0.16f))
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.ReceiptLong,
                                             contentDescription = null,
                                             tint = netColor,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     Column {
@@ -684,27 +684,27 @@ fun DashboardScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(9.dp))
                                             .background(usdTint.copy(alpha = 0.16f))
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.CurrencyExchange,
                                             contentDescription = null,
                                             tint = usdTint,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1098,6 +1098,65 @@ fun DashboardScreen(
                     }
                 }
 
+                // Quick onboarding strip when store inventory is still empty
+                if (allItems.isEmpty() && activeDept == null) {
+                    item(key = "dash_empty_quickstart") {
+                        LiquidGlassPanel(
+                            cornerRadius = 18.dp,
+                            tintColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "ابدأ بتجهيز مخزونك",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "أضف أول منتج أو امسح الباركود للتشغيل الفوري",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    onClick = { onAddProduct(null) },
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("dash_empty_add_first")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = "إضافة أول منتج",
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "أضف منتجاً",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 6. Actionable Urgent Items Feed
                 val urgentPreview = (
                     summary.expiredItems +
@@ -1269,13 +1328,13 @@ private fun GlassIconCircleButton(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(32.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -1296,7 +1355,7 @@ private fun CompactGlassAlertPill(
         onClick = onClick,
         color = if (active) accentColor.copy(alpha = if (isDark) 0.18f else 0.14f) else MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.65f else 0.72f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
             width = 1.dp,
             color = if (active) accentColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
@@ -1304,14 +1363,14 @@ private fun CompactGlassAlertPill(
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
                     .background(accentColor.copy(alpha = if (active) 0.24f else 0.12f))
             ) {
@@ -1319,12 +1378,12 @@ private fun CompactGlassAlertPill(
                     imageVector = icon,
                     contentDescription = label,
                     tint = accentColor,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(11.dp)
                 )
             }
             Text(
                 text = "$count",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (active) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1349,25 +1408,25 @@ private fun ControlCenterActionTile(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(vertical = 3.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
                 .background(tint.copy(alpha = 0.18f))
-                .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(

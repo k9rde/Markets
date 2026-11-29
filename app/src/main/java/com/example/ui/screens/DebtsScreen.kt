@@ -116,8 +116,8 @@ fun DebtsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -143,20 +143,21 @@ fun DebtsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidGlassPanel(
-                    cornerRadius = 18.dp,
+                    cornerRadius = 16.dp,
                     modifier = Modifier.weight(1f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
@@ -188,7 +189,7 @@ fun DebtsScreen(
                                     imageVector = Icons.Filled.Clear,
                                     contentDescription = "مسح البحث",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -198,7 +199,7 @@ fun DebtsScreen(
                 val allDebts = (debtsState as? UiState.Success)?.data.orEmpty()
                 if (allDebts.isNotEmpty()) {
                     LiquidGlassPanel(
-                        cornerRadius = 16.dp,
+                        cornerRadius = 14.dp,
                         tintColor = MaterialTheme.colorScheme.primary
                     ) {
                         IconButton(
@@ -213,7 +214,8 @@ fun DebtsScreen(
                             Icon(
                                 imageVector = Icons.Filled.Share,
                                 contentDescription = "مشاركة كشف الديون",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -258,51 +260,54 @@ fun DebtsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiquidGlassPanel(cornerRadius = 28.dp, modifier = Modifier.fillMaxWidth()) {
+                        LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(26.dp),
+                                    .padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(22.dp),
-                                    modifier = Modifier.size(68.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Filled.AccountBalanceWallet,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(34.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = if (debtsState.data.isEmpty()) "دفتر الديون فارغ" else "لا توجد سجلات تطابق البحث",
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "سجل ديون الزبائن (الآجل) ومستحقات الموردين وتابع الدفعات الجزئية بسهولة.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(18.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = onAddDebt,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.testTag("empty_add_debt_button")
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("empty_add_debt_button")
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("تسجيل دين جديد")
                                 }
@@ -382,12 +387,12 @@ private fun DebtMetricTile(
     modifier: Modifier = Modifier
 ) {
     LiquidGlassPanel(
-        cornerRadius = 18.dp,
+        cornerRadius = 16.dp,
         tintColor = accentColor,
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -449,8 +454,8 @@ private fun DebtItemCard(
             .testTag("debt_card_${debt.id}")
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -504,7 +509,8 @@ private fun DebtItemCard(
                             Icon(
                                 imageVector = Icons.Filled.Call,
                                 contentDescription = "اتصال",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -517,7 +523,8 @@ private fun DebtItemCard(
                         Icon(
                             imageVector = Icons.Filled.Edit,
                             contentDescription = "تعديل الدين",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     IconButton(
@@ -529,7 +536,8 @@ private fun DebtItemCard(
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
                             contentDescription = "حذف الدين",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

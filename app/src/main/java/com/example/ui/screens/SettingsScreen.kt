@@ -172,36 +172,36 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. iOS-Style Store Profile Header Card
         item(key = "settings_profile_header") {
             LiquidGlassPanel(
-                cornerRadius = 24.dp,
+                cornerRadius = 20.dp,
                 tintColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
                         contentDescription = settings.storeName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = settings.storeName,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -209,7 +209,7 @@ fun SettingsScreen(
                         Text(
                             text = if (isGuestMode) "وضع الضيف • حفظ محلي على الجهاز"
                             else "حساب Google • $userName",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -218,14 +218,14 @@ fun SettingsScreen(
                     Surface(
                         onClick = { showEditNameDialog = true },
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("settings_edit_store_name_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -233,7 +233,7 @@ fun SettingsScreen(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = "تعديل اسم المتجر",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = "تعديل",
@@ -1103,7 +1103,7 @@ fun SettingsScreen(
                 is AppUpdateUiState.Downloading -> "جاري التنزيل ${appUpdateState.progressPercent}%..."
                 is AppUpdateUiState.ReadyToInstall -> "تم التنزيل وجاهز للتثبيت الآن"
                 is AppUpdateUiState.UpToDate -> "الإصدار الحالي v${appUpdateState.currentVersion} محدّث"
-                else -> "الإصدار المثبت v${AppUpdateService.currentAppVersionName} • فحص وتحديث مباشر"
+                else -> "الإصدار v${AppUpdateService.currentAppVersionName} • التحديث يحفظ جميع بياناتك"
             }
             val updateTrailing = when (appUpdateState) {
                 is AppUpdateUiState.UpdateAvailable -> "تحديث v${appUpdateState.release.versionName}"
@@ -1171,26 +1171,26 @@ fun SettingsScreen(
         item(key = "settings_group_developer_contact") {
             val contactTitleColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
             LiquidGlassPanel(
-                cornerRadius = 26.dp,
+                cornerRadius = 22.dp,
                 tintColor = contactTitleColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "للتواصل مع المطور",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = contactTitleColor
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         DeveloperContactGlassTile(
@@ -1212,7 +1212,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.testTag("developer_instagram_button")
                         ) {
-                            InstagramGlyph(modifier = Modifier.size(44.dp))
+                            InstagramGlyph(modifier = Modifier.size(28.dp))
                         }
 
                         DeveloperContactGlassTile(
@@ -1233,7 +1233,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.testTag("developer_whatsapp_button")
                         ) {
-                            WhatsAppGlyph(modifier = Modifier.size(44.dp))
+                            WhatsAppGlyph(modifier = Modifier.size(28.dp))
                         }
                     }
                 }
@@ -1398,10 +1398,10 @@ fun SettingsScreen(
 private fun SettingsGroupHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
     )
 }
 
@@ -1409,7 +1409,7 @@ private fun SettingsGroupHeader(title: String) {
 private fun SettingsDivider() {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
-        modifier = Modifier.padding(start = 58.dp, end = 14.dp)
+        modifier = Modifier.padding(start = 52.dp, end = 14.dp)
     )
 }
 
@@ -1421,16 +1421,16 @@ private fun SettingsIconBadge(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .size(30.dp)
+            .clip(RoundedCornerShape(9.dp))
             .background(color.copy(alpha = 0.16f))
-            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(9.dp))
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = color,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(15.dp)
         )
     }
 }
@@ -1450,7 +1450,7 @@ private fun SettingsStepperRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1468,58 +1468,64 @@ private fun SettingsStepperRow(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            IconButton(
+                onClick = onDecrement,
+                enabled = canDecrement,
+                modifier = Modifier.minimumInteractiveComponentSize()
             ) {
-                IconButton(
-                    onClick = onDecrement,
-                    enabled = canDecrement,
-                    modifier = Modifier.size(40.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Remove,
-                        contentDescription = "إنقاص",
-                        tint = if (canDecrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Remove,
+                            contentDescription = "إنقاص",
+                            tint = if (canDecrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
 
             Surface(
                 color = iconColor.copy(alpha = 0.16f),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(9.dp)
             ) {
                 Text(
                     text = valueLabel,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = iconColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            IconButton(
+                onClick = onIncrement,
+                enabled = canIncrement,
+                modifier = Modifier.minimumInteractiveComponentSize()
             ) {
-                IconButton(
-                    onClick = onIncrement,
-                    enabled = canIncrement,
-                    modifier = Modifier.size(40.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "زيادة",
-                        tint = if (canIncrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "زيادة",
+                            tint = if (canIncrement) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1542,7 +1548,7 @@ private fun SettingsActionRow(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1585,7 +1591,7 @@ private fun SettingsActionRow(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -1600,7 +1606,7 @@ private fun DeveloperContactGlassTile(
     modifier: Modifier = Modifier,
     iconContent: @Composable () -> Unit
 ) {
-    val tileShape = RoundedCornerShape(22.dp)
+    val tileShape = RoundedCornerShape(16.dp)
     val bgBrush = Brush.linearGradient(
         colors = glowColors.map { it.copy(alpha = if (isDark) 0.24f else 0.16f) }
     )
@@ -1612,7 +1618,7 @@ private fun DeveloperContactGlassTile(
         color = Color.Transparent,
         shape = tileShape,
         modifier = modifier
-            .size(84.dp)
+            .size(58.dp)
             .minimumInteractiveComponentSize()
             .semantics { semanticsContentDescription = contentDescription }
             .clip(tileShape)

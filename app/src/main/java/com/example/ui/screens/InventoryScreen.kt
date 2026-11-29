@@ -132,7 +132,7 @@ fun InventoryScreen(
                         imageVector = Icons.Filled.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
@@ -166,7 +166,7 @@ fun InventoryScreen(
                                 imageVector = Icons.Filled.Clear,
                                 contentDescription = "مسح البحث",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -180,7 +180,7 @@ fun InventoryScreen(
                             imageVector = Icons.Filled.QrCodeScanner,
                             contentDescription = "بحث بالباركود بالكاميرا",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -327,14 +327,14 @@ fun InventoryScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(20.dp),
+                            .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiquidGlassPanel(cornerRadius = 26.dp, modifier = Modifier.fillMaxWidth()) {
+                        LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp),
+                                    .padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -343,31 +343,32 @@ fun InventoryScreen(
                                     contentDescription = "لا توجد أصناف مطابقة",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(140.dp)
-                                        .clip(RoundedCornerShape(20.dp))
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                 )
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = if (itemsState.data.isEmpty()) {
                                         "المخزون فارغ حالياً"
                                     } else {
                                         "لا توجد منتجات تطابق التصفية"
                                     },
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = if (itemsState.data.isEmpty()) {
                                         "ابدأ بإضافة منتجات الأسواق مع تواريخ الإنتاج والانتهاء لتفعيل رادار الصلاحية."
                                     } else {
                                         "جرب تغيير كلمة البحث أو إزالة الفلاتر لعرض جميع الأصناف."
                                     },
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(12.dp))
                                 if (itemsState.data.isNotEmpty()) {
                                     OutlinedButton(
                                         onClick = {
@@ -375,7 +376,7 @@ fun InventoryScreen(
                                             onCategoryChange(null)
                                             onFilterChange(InventoryFilter.ALL)
                                         },
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(48.dp)
@@ -386,13 +387,13 @@ fun InventoryScreen(
                                 }
                                 Button(
                                     onClick = onAddProduct,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
                                         .testTag("empty_add_product_button")
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("إضافة منتج جديد")
                                 }
@@ -524,8 +525,8 @@ private fun GroupedProductBatchCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -534,26 +535,26 @@ private fun GroupedProductBatchCard(
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp))
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                             .border(
                                 1.dp,
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                RoundedCornerShape(13.dp)
+                                RoundedCornerShape(10.dp)
                             )
                     ) {
                         Icon(
                             imageVector = categoryIcon(group.category),
                             contentDescription = group.category.arabicLabel,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {

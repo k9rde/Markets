@@ -180,7 +180,7 @@ fun StocktakeScreen(
                                     imageVector = Icons.Filled.Search,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (query.isEmpty()) {
@@ -212,7 +212,7 @@ fun StocktakeScreen(
                                             imageVector = Icons.Filled.Clear,
                                             contentDescription = "مسح البحث",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -226,7 +226,7 @@ fun StocktakeScreen(
                                         imageVector = Icons.Filled.QrCodeScanner,
                                         contentDescription = "مسح باركود للجرد",
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -307,17 +307,44 @@ fun StocktakeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            LiquidGlassPanel(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "لا توجد أصناف مطابقة للجرد حالياً. يمكنك تغيير البحث أو إضافة أصناف من المخزون.",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(20.dp)
-                                )
+                            LiquidGlassPanel(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DoneAll,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (allItems.isEmpty()) "لا توجد منتجات للجرد بعد" else "لا توجد أصناف مطابقة للبحث",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = if (allItems.isEmpty()) "أضف منتجاتك أولاً من صفحة المخزون أو الرئيسية للبدء بالجرد الفعلي." else "جرّب تغيير البحث أو إزالة الفلتر.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -500,17 +527,44 @@ fun StocktakeScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(24.dp),
+                                .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            LiquidGlassPanel(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "لا توجد حركات جرد أو تعديلات مسجلة بعد.",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(24.dp)
-                                )
+                            LiquidGlassPanel(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.History,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "سجل الحركات فارغ",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "لا توجد حركات جرد أو تعديلات مسجلة بعد.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -637,7 +691,7 @@ private fun StocktakeItemRow(
                         imageVector = Icons.Filled.DeleteOutline,
                         contentDescription = "حذف الصنف نهائياً",
                         tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -660,7 +714,8 @@ private fun StocktakeItemRow(
                         Icon(
                             imageVector = Icons.Filled.Remove,
                             contentDescription = "إنقاص الفعلي",
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -696,7 +751,8 @@ private fun StocktakeItemRow(
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = "زيادة الفعلي",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

@@ -144,7 +144,8 @@ fun BarcodeScannerDialog(
                             Icon(
                                 imageVector = Icons.Filled.QrCodeScanner,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                             Column {
                                 Text(
@@ -259,14 +260,14 @@ fun BarcodeScannerDialog(
                             Surface(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                                 shape = CircleShape,
-                                modifier = Modifier.size(64.dp)
+                                modifier = Modifier.size(46.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Filled.CameraAlt,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }

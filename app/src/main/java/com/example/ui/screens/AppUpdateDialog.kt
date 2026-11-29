@@ -186,8 +186,8 @@ fun AppUpdateDialog(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(iconBg.copy(alpha = 0.18f))
                         ) {
                             Icon(
@@ -200,7 +200,7 @@ fun AppUpdateDialog(
                                 },
                                 contentDescription = null,
                                 tint = iconBg,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -280,7 +280,7 @@ fun AppUpdateDialog(
                                     imageVector = Icons.Filled.CheckCircle,
                                     contentDescription = null,
                                     tint = emerald,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "أنت تستخدم أحدث نسخة من أسواقي (v${state.currentVersion}).",
@@ -339,34 +339,40 @@ fun AppUpdateDialog(
                             accentColor = emerald
                         )
 
+                        Text(
+                            text = "سيتم التحديث مع الاحتفاظ بكامل بيانات المخزون والديون والمصروفات والإعدادات دون حذف.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = emerald
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             TextButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.height(50.dp)
+                                modifier = Modifier.height(48.dp)
                             ) {
                                 Text("لاحقاً")
                             }
                             Button(
                                 onClick = { onStartDownload(state.release) },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = sky,
                                     contentColor = Color.White
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp)
+                                    .height(48.dp)
                                     .testTag("start_direct_update_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Download,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "تحديث مباشر الآن",
                                     fontWeight = FontWeight.Bold
@@ -565,8 +571,14 @@ fun AppUpdateDialog(
                                             trackColor = emerald.copy(alpha = 0.2f),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(10.dp)
+                                                .height(8.dp)
                                                 .clip(RoundedCornerShape(6.dp))
+                                        )
+
+                                        Text(
+                                            text = "تبقى جميع بيانات المخزون والديون والمصروفات والإعدادات محفوظة بالكامل.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = emerald
                                         )
 
                                         if (needsUnknownSourcesPermission) {
@@ -579,7 +591,7 @@ fun AppUpdateDialog(
                                                     imageVector = Icons.Filled.Security,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                                 Text(
                                                     text = "يطلب نظام أندرويد السماح بتثبيت التحديث من داخل تطبيق أسواقي لمرة واحدة فقط. اضغط «السماح بالتثبيت» ثم فعّل الخيار.",
@@ -708,18 +720,18 @@ fun AppUpdateDialog(
                                     } else {
                                         Button(
                                             onClick = { launchApkInstaller(state.apkFilePath) },
-                                            shape = RoundedCornerShape(16.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = emerald,
                                                 contentColor = Color.White
                                             ),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(50.dp)
+                                                .height(48.dp)
                                                 .testTag("install_downloaded_apk_button")
                                         ) {
-                                            Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(20.dp))
-                                            Spacer(Modifier.width(8.dp))
+                                            Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
                                             Text("تثبيت التحديث الآن", fontWeight = FontWeight.Bold)
                                         }
                                     }

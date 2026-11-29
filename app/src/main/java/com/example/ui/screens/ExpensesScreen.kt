@@ -127,18 +127,18 @@ fun ExpensesScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Net Profit Liquid Glass Hero Card
             LiquidGlassPanel(
-                cornerRadius = 24.dp,
+                cornerRadius = 20.dp,
                 tintColor = netAccent,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -148,27 +148,27 @@ fun ExpensesScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "صافي الربح التقديري بعد المصروفات",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = "${formatNumber(netProfit)} $currencySymbol",
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = netAccent
                             )
                         }
                         Surface(
                             color = netAccent.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(11.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
                                 tint = netAccent,
                                 modifier = Modifier
-                                    .padding(10.dp)
-                                    .size(24.dp)
+                                    .padding(8.dp)
+                                    .size(18.dp)
                             )
                         }
                     }
@@ -216,20 +216,21 @@ fun ExpensesScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidGlassPanel(
-                    cornerRadius = 18.dp,
+                    cornerRadius = 16.dp,
                     modifier = Modifier.weight(1f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
@@ -261,7 +262,7 @@ fun ExpensesScreen(
                                     imageVector = Icons.Filled.Clear,
                                     contentDescription = "مسح البحث",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -271,7 +272,7 @@ fun ExpensesScreen(
                 val allExpenses = (expensesState as? UiState.Success)?.data.orEmpty()
                 if (allExpenses.isNotEmpty()) {
                     LiquidGlassPanel(
-                        cornerRadius = 16.dp,
+                        cornerRadius = 14.dp,
                         tintColor = MaterialTheme.colorScheme.primary
                     ) {
                         IconButton(
@@ -297,7 +298,8 @@ fun ExpensesScreen(
                             Icon(
                                 imageVector = Icons.Filled.Share,
                                 contentDescription = "مشاركة تقرير المصروفات والأرباح",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -351,51 +353,54 @@ fun ExpensesScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiquidGlassPanel(cornerRadius = 28.dp, modifier = Modifier.fillMaxWidth()) {
+                        LiquidGlassPanel(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(26.dp),
+                                    .padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(22.dp),
-                                    modifier = Modifier.size(68.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Filled.ReceiptLong,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(34.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = if (expensesState.data.isEmpty()) "لا توجد مصروفات مسجلة" else "لا توجد مصروفات مطابقة",
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "سجل الإيجار، الكهرباء، الرواتب، ومستلزمات المتجر لحساب صافي الربح بدقة.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(Modifier.height(18.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = onAddExpense,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.testTag("empty_add_expense_button")
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("empty_add_expense_button")
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("تسجيل مصروف جديد")
                                 }
@@ -442,8 +447,8 @@ private fun ExpenseItemCard(
             .testTag("expense_card_${expense.id}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -453,25 +458,25 @@ private fun ExpenseItemCard(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp))
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(alertColors.finalWarning1WeekContent.copy(alpha = 0.14f))
                             .border(
                                 1.dp,
                                 alertColors.finalWarning1WeekContent.copy(alpha = 0.25f),
-                                RoundedCornerShape(13.dp)
+                                RoundedCornerShape(10.dp)
                             )
                     ) {
                         Icon(
                             imageVector = expenseCategoryIcon(expense.categoryEnum()),
                             contentDescription = expense.categoryEnum().arabicLabel,
                             tint = alertColors.finalWarning1WeekContent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -530,7 +535,8 @@ private fun ExpenseItemCard(
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = "تعديل المصروف",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 IconButton(
@@ -542,7 +548,8 @@ private fun ExpenseItemCard(
                     Icon(
                         imageVector = Icons.Filled.DeleteOutline,
                         contentDescription = "حذف المصروف",
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

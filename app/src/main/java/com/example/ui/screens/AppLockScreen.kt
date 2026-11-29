@@ -167,41 +167,41 @@ fun AppLockScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .padding(24.dp),
+                .widthIn(max = 400.dp)
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             LiquidGlassPanel(
-                cornerRadius = 28.dp,
+                cornerRadius = 24.dp,
                 tintColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         shape = CircleShape,
-                        modifier = Modifier.size(62.dp)
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Lock,
                                 contentDescription = "القفل مفعل",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     Text(
                         text = sectionTitle ?: storeName,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
@@ -255,7 +255,7 @@ fun AppLockScreen(
             // Liquid Glass Numeric Keypad (LTR layout 1-2-3 / 4-5-6 / 7-8-9 / bio-0-back)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val rows = listOf(
@@ -264,7 +264,7 @@ fun AppLockScreen(
                         listOf("7", "8", "9")
                     )
                     rows.forEach { rowDigits ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             rowDigits.forEach { digit ->
                                 PinDigitKey(
                                     digit = digit,
@@ -274,7 +274,7 @@ fun AppLockScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (canUseBiometric) {
                             PinActionKey(
                                 onClick = { launchBiometricPrompt() },
@@ -284,11 +284,11 @@ fun AppLockScreen(
                                     imageVector = Icons.Filled.Fingerprint,
                                     contentDescription = "فتح بالبصمة",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         } else {
-                            Spacer(modifier = Modifier.size(72.dp))
+                            Spacer(modifier = Modifier.size(60.dp))
                         }
 
                         PinDigitKey(
@@ -308,7 +308,7 @@ fun AppLockScreen(
                                 imageVector = Icons.AutoMirrored.Filled.Backspace,
                                 contentDescription = "مسح رقم",
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -339,13 +339,13 @@ private fun PinDigitKey(
         shape = CircleShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier
-            .size(72.dp)
+            .size(60.dp)
             .testTag("pin_key_$digit")
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = digit,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -364,7 +364,7 @@ private fun PinActionKey(
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = CircleShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        modifier = modifier.size(72.dp)
+        modifier = modifier.size(60.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             content()

@@ -115,19 +115,19 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 LiquidGlassPanel(
-                    cornerRadius = 24.dp,
+                    cornerRadius = 22.dp,
                     tintColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(11.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Image(
@@ -136,8 +136,8 @@ fun AuthScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(106.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .height(78.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                             )
                             Image(
                                 painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
@@ -145,16 +145,16 @@ fun AuthScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 6.dp)
-                                    .size(54.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                                    .padding(bottom = 5.dp)
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
                             )
                         }
 
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.Center
@@ -170,12 +170,12 @@ fun AuthScreen(
                 }
 
                 LiquidGlassPanel(
-                    cornerRadius = 22.dp,
+                    cornerRadius = 20.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(11.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FeatureRow(
                             icon = Icons.Filled.Inventory2,
@@ -246,16 +246,16 @@ fun AuthScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(48.dp)
                         .testTag("google_sign_in_button")
                 ) {
                     if (isSigningIn || isAutoChecking) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.5.dp
+                            strokeWidth = 2.dp
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isAutoChecking) "جاري التحقق من الجلسة..." else "جاري تسجيل الدخول...",
                             style = MaterialTheme.typography.labelLarge
@@ -264,9 +264,9 @@ fun AuthScreen(
                         Icon(
                             imageVector = Icons.Filled.VerifiedUser,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.auth_sign_in_google),
                             style = MaterialTheme.typography.labelLarge,
@@ -285,15 +285,15 @@ fun AuthScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(48.dp)
                         .testTag("guest_sign_in_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PersonOutline,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.auth_continue_as_guest),
                         style = MaterialTheme.typography.labelLarge,
@@ -329,15 +329,15 @@ private fun FeatureRow(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-            shape = RoundedCornerShape(11.dp),
-            modifier = Modifier.size(36.dp)
+            shape = RoundedCornerShape(9.dp),
+            modifier = Modifier.size(28.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
