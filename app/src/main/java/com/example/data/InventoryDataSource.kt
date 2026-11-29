@@ -35,4 +35,7 @@ interface InventoryDataSource {
     suspend fun addExpense(expense: ExpenseRecord): Result<Unit>
     suspend fun updateExpense(existing: ExpenseRecord, updated: ExpenseRecord): Result<Unit>
     suspend fun deleteExpense(expense: ExpenseRecord): Result<Unit>
+
+    suspend fun createStoreInvite(role: String, pin: String, storeName: String, currencySymbol: String): Result<Pair<String, String>>
+    suspend fun joinStoreWithInvite(code: String, pin: String, partnerDisplayName: String): Result<Unit>
 }

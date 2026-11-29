@@ -666,7 +666,9 @@ fun MainAppScaffold(
                                     }
                                     viewModel.updateLockScope(scopeMode)
                                 },
-                                onLoadStarterPack = viewModel::loadStarterSamplePack,
+                                 onLoadStarterPack = viewModel::loadStarterSamplePack,
+                                 onCreateStoreInvite = viewModel::createStoreInvite,
+                                 onJoinStoreWithInvite = viewModel::joinStoreWithInvite,
                                 appUpdateState = appUpdateState,
                                 onCheckForAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
                                 onOpenWhatsNewDialog = viewModel::openWhatsNewDialog,

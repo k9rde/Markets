@@ -454,4 +454,21 @@ class LocalInventoryRepository(
             Result.failure(e)
         }
     }
+
+    override suspend fun createStoreInvite(
+        role: String,
+        pin: String,
+        storeName: String,
+        currencySymbol: String
+    ): Result<Pair<String, String>> {
+        return Result.failure(IllegalStateException("ميزة مزامنة الشركاء تتطلب تسجيل الدخول بحساب Google"))
+    }
+
+    override suspend fun joinStoreWithInvite(
+        code: String,
+        pin: String,
+        partnerDisplayName: String
+    ): Result<Unit> {
+        return Result.failure(IllegalStateException("ميزة مزامنة الشركاء تتطلب تسجيل الدخول بحساب Google"))
+    }
 }

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -139,6 +140,8 @@ fun SettingsScreen(
     onToggleBiometric: (Boolean) -> Unit,
     onSelectLockScope: (AppLockScope) -> Unit,
     onLoadStarterPack: () -> Unit,
+    onCreateStoreInvite: (String, String, String, String, (Pair<String, String>?) -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onJoinStoreWithInvite: (String, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onCheckForAppUpdate: () -> Unit = {},
     onOpenWhatsNewDialog: () -> Unit = {},
@@ -157,6 +160,7 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var isChangingPin by remember { mutableStateOf(false) }
+    var showPartnerManagementDialog by remember { mutableStateOf(false) }
 
     val currencies = listOf("د.ع", "ر.س", "ج.م", "د.أ", "د.إ", "$")
 
@@ -1145,6 +1149,26 @@ fun SettingsScreen(
             }
         }
 
+        // 5.5. Partner & Cloud Sync Group
+        item(key = "settings_group_partner_sync") {
+            SettingsGroupHeader("مزامنة السحابة والشركاء")
+            LiquidGlassPanel(
+                cornerRadius = 22.dp,
+                tintColor = accentEmerald,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SettingsActionRow(
+                    icon = Icons.Filled.Share,
+                    iconColor = accentEmerald,
+                    title = "إدارة الشركاء وكود الدعوة",
+                    subtitle = "إنشاء كود دعوة (محرر أو مشاهد) أو الانضمام لمتجر شريك",
+                    trailingText = "",
+                    onClick = { showPartnerManagementDialog = true },
+                    modifier = Modifier.testTag("settings_partner_management_button")
+                )
+            }
+        }
+
         // 6. Account Action Group
         if (!isGuestMode || cloudConfigured) {
             item(key = "settings_group_account") {
@@ -1374,6 +1398,208 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSignOutDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (showPartnerManagementDialog) {
+        var partnerTab by remember { mutableStateOf(0) } // 0: Create Invite, 1: Join Store
+        var inviteRole by remember { mutableStateOf("EDITOR") } // EDITOR or VIEWER
+        var invitePin by remember { mutableStateOf("") }
+        var generatedInviteResult by remember { mutableStateOf<Pair<String, String>?>(null) } // code, pin
+
+        var joinCode by remember { mutableStateOf("") }
+        var joinPin by remember { mutableStateOf("") }
+        var joinPartnerName by remember { mutableStateOf(userName) }
+
+        val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+
+        AlertDialog(
+            onDismissRequest = { showPartnerManagementDialog = false },
+            title = {
+                Text(
+                    text = "إدارة الشركاء والمزامنة السحابية",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { partnerTab = 0 },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = if (partnerTab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Text("إنشاء دعوة شريك")
+                        }
+                        Button(
+                            onClick = { partnerTab = 1 },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = if (partnerTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Text("الانضمام لمتجر")
+                        }
+                    }
+
+                    if (partnerTab == 0) {
+                        Text(
+                            text = "قم بإنشاء كود دعوة آمن ورمز أمان (4 أرقام) لمشاركتها مع شريكك في الأسواق.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Text("صلاحية الشريك:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            androidx.compose.material3.FilterChip(
+                                selected = inviteRole == "EDITOR",
+                                onClick = { inviteRole = "EDITOR" },
+                                label = { Text("شريك محرر") },
+                                modifier = Modifier.weight(1f)
+                            )
+                            androidx.compose.material3.FilterChip(
+                                selected = inviteRole == "VIEWER",
+                                onClick = { inviteRole = "VIEWER" },
+                                label = { Text("شريك مشاهد") },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = invitePin,
+                            onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) invitePin = it },
+                            label = { Text("رمز الأمان (4 أرقام سرية) *") },
+                            placeholder = { Text("مثال: 1234") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Button(
+                            onClick = {
+                                if (invitePin.length != 4) {
+                                    onShowMessage("الرجاء إدخال رمز أمان مكون من 4 أرقام بالضبط")
+                                    return@Button
+                                }
+                                onCreateStoreInvite(inviteRole, invitePin, settings.storeName, settings.currencySymbol) { pair ->
+                                    generatedInviteResult = pair
+                                }
+                            },
+                            enabled = !isMutating && invitePin.length == 4,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (isMutating) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+                            } else {
+                                Text("توليد كود الدعوة الآمن")
+                            }
+                        }
+
+                        generatedInviteResult?.let { (code, pin) ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("تم توليد الدعوة بنجاح!", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Text("كود الدعوة: $code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                                    Text("رمز الأمان: $pin", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Button(
+                                        onClick = {
+                                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("كود دعوة متجر ${settings.storeName}\nالكود: $code\nرمز الأمان: $pin"))
+                                            onShowMessage("تم نسخ تفاصيل الدعوة إلى الحافظة")
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("نسخ تفاصيل الدعوة ومشاركتها")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "أدخل كود الدعوة ورمز الأمان (4 أرقام) الذي تلقيته من صاحب الأسواق للانضمام والمزامنة الفورية.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        OutlinedTextField(
+                            value = joinCode,
+                            onValueChange = { joinCode = it.trim().uppercase() },
+                            label = { Text("كود الدعوة *") },
+                            placeholder = { Text("مثال: ABC123XYZ") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = joinPin,
+                            onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) joinPin = it },
+                            label = { Text("رمز الأمان (4 أرقام) *") },
+                            placeholder = { Text("مثال: 1234") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = joinPartnerName,
+                            onValueChange = { joinPartnerName = it },
+                            label = { Text("اسمك / اسم الفرع *") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Button(
+                            onClick = {
+                                if (joinCode.isBlank() || joinPin.length != 4 || joinPartnerName.isBlank()) {
+                                    onShowMessage("الرجاء إدخال كود الدعوة، رمز الأمان المكون من 4 أرقام، واسمك بشكل صحيح")
+                                    return@Button
+                                }
+                                onJoinStoreWithInvite(joinCode, joinPin, joinPartnerName) {
+                                    showPartnerManagementDialog = false
+                                    onShowMessage("تم الانضمام بنجاح والمزامنة نشطة الآن ✓")
+                                }
+                            },
+                            enabled = !isMutating && joinCode.isNotBlank() && joinPin.length == 4 && joinPartnerName.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (isMutating) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+                            } else {
+                                Text("انضمام وتزامن فوري")
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPartnerManagementDialog = false }) {
+                    Text("إغلاق")
+                }
             }
         )
     }

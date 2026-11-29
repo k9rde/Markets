@@ -642,4 +642,164 @@ class InventoryRepository(
             Result.failure(e)
         }
     }
+
+    private fun hashInvite(code: String, pin: String): String {
+        val input = "${code.trim().uppercase()}::${pin.trim()}"
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    override suspend fun createStoreInvite(
+        role: String,
+        pin: String,
+        storeName: String,
+        currencySymbol: String
+    ): Result<Pair<String, String>> {
+        var docPath = "stores"
+        return try {
+            val uid = requireUserId()
+            require(pin.length == 4 && pin.all { it.isDigit() }) { "رمز الأمان PIN يجب أن يكون 4 أرقام" }
+            val code = buildString {
+                append("ASW-")
+                val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                repeat(8) { append(chars.random()) }
+            }
+            val inviteKey = hashInvite(code, pin)
+            val codeHint = "ASW-••••-••••-${code.takeLast(4)}"
+
+            val storeRef = db.collection("stores").document(uid)
+            val inviteRef = db.collection("store_invites").document(inviteKey)
+            docPath = inviteRef.path
+
+            val storeSnap = storeRef.get().await()
+            val storePayload = if (!storeSnap.exists()) {
+                mapOf(
+                    "ownerUid" to uid,
+                    "storeName" to storeName,
+                    "currencySymbol" to currencySymbol,
+                    "memberUids" to listOf(uid),
+                    "editorUids" to listOf(uid),
+                    "memberRoles" to mapOf(uid to "OWNER"),
+                    "memberNames" to mapOf(uid to "المالك"),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            } else {
+                mapOf(
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            }
+
+            val invitePayload = mapOf(
+                "storeId" to uid,
+                "ownerUid" to uid,
+                "storeName" to storeName,
+                "role" to role,
+                "codeHint" to codeHint,
+                "active" to true,
+                "singleUse" to true,
+                "usedByUid" to "",
+                "expiresAtMillis" to (System.currentTimeMillis() + 24 * 60 * 60 * 1000L),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            db.runBatch { batch ->
+                if (!storeSnap.exists()) {
+                    batch.set(storeRef, storePayload)
+                }
+                batch.set(inviteRef, invitePayload)
+                batch.update(storeRef, "lastInviteKey", inviteKey, "updatedAt", FieldValue.serverTimestamp())
+            }.await()
+
+            Result.success(code to pin)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun joinStoreWithInvite(
+        code: String,
+        pin: String,
+        partnerDisplayName: String
+    ): Result<Unit> {
+        var docPath = "stores"
+        return try {
+            val uid = requireUserId()
+            val cleanCode = code.trim().uppercase()
+            val cleanPin = pin.trim()
+            require(cleanCode.length >= 6) { "كود الدعوة غير صالح" }
+            require(cleanPin.length == 4) { "رمز الأمان PIN مكون من 4 أرقام" }
+
+            val inviteKey = hashInvite(cleanCode, cleanPin)
+            val inviteRef = db.collection("store_invites").document(inviteKey)
+            docPath = inviteRef.path
+            val inviteSnap = inviteRef.get().await()
+            require(inviteSnap.exists()) { "كود الدعوة أو رمز الأمان غير صحيح، أو انتهت صلاحيته" }
+
+            val storeId = inviteSnap.getString("storeId") ?: throw IllegalStateException("معرف المتجر غير صالح")
+            val role = inviteSnap.getString("role") ?: "EDITOR"
+            val active = inviteSnap.getBoolean("active") ?: false
+            require(active) { "هذه الدعوة مستخدمة مسبقاً أو غير صالحة" }
+
+            val storeRef = db.collection("stores").document(storeId)
+            val storeSnap = storeRef.get().await()
+            require(storeSnap.exists()) { "بيانات المتجر المطلوبة غير موجودة" }
+
+            val memberUids = (storeSnap.get("memberUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            val editorUids = (storeSnap.get("editorUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+            val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+
+            if (!memberUids.contains(uid)) memberUids.add(uid)
+            if (role == "EDITOR" && !editorUids.contains(uid)) editorUids.add(uid)
+            memberRoles[uid] = role
+            memberNames[uid] = partnerDisplayName.ifBlank { "شريك" }
+
+            val userMembershipRef = db.collection("users").document(uid)
+
+            db.runBatch { batch ->
+                batch.update(
+                    storeRef,
+                    mapOf(
+                        "memberUids" to memberUids,
+                        "editorUids" to editorUids,
+                        "memberRoles" to memberRoles,
+                        "memberNames" to memberNames,
+                        "lastInviteKey" to inviteKey,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.update(
+                    inviteRef,
+                    mapOf(
+                        "active" to false,
+                        "usedByUid" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.set(
+                    userMembershipRef,
+                    mapOf(
+                        "userId" to uid,
+                        "activeStoreId" to storeId,
+                        "role" to role,
+                        "displayName" to partnerDisplayName.ifBlank { "شريك" },
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
 }

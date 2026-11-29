@@ -741,6 +741,47 @@ class InventoryViewModel(
         }
     }
 
+    fun createStoreInvite(
+        role: String,
+        pin: String,
+        storeName: String,
+        currencySymbol: String,
+        onResult: (Pair<String, String>?) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isMutating.value = true
+            try {
+                val result = repository.createStoreInvite(role, pin, storeName, currencySymbol)
+                result.onSuccess { pair ->
+                    _messages.send("تم إنشاء كود دعوة الشريك بنجاح")
+                    onResult(pair)
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر إنشاء دعوة الشريك")
+                    onResult(null)
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
+    fun joinStoreWithInvite(code: String, pin: String, partnerName: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            _isMutating.value = true
+            try {
+                val result = repository.joinStoreWithInvite(code, pin, partnerName)
+                result.onSuccess {
+                    _messages.send("تم الانضمام للمتجر المشترك بنجاح ✓")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "كود الدعوة أو رمز الأمان غير صحيح")
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
     fun updateCurrency(symbol: String) {
         viewModelScope.launch {
             settingsRepository.updateCurrency(symbol)
