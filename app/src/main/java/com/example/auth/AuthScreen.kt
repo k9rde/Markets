@@ -1,5 +1,6 @@
 package com.example.auth
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
@@ -102,211 +104,215 @@ fun AuthScreen(
     ) {
         LiquidGlassAmbientBackground()
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .widthIn(max = 560.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
-
-            LiquidGlassPanel(
-                cornerRadius = 28.dp,
-                tintColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_store_hero),
-                            contentDescription = stringResource(R.string.auth_title),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(170.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                        )
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
-                            contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 8.dp)
-                                .size(62.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = stringResource(R.string.auth_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            LiquidGlassPanel(
-                cornerRadius = 24.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
-                ) {
-                    FeatureRow(
-                        icon = Icons.Filled.Inventory2,
-                        title = "جرد شامل وأقسام متكاملة",
-                        subtitle = "إدارة 16 قسماً للأسواق مع مطابقة الجرد الفعلي والعجز والزيادة"
-                    )
-                    FeatureRow(
-                        icon = Icons.Filled.NotificationsActive,
-                        title = "رادار الصلاحية المزدوج",
-                        subtitle = "تحذير مبكر قبل الانتهاء بأسبوعين وتحذير أخير قبل أسبوع"
-                    )
-                    FeatureRow(
-                        icon = Icons.Filled.AccountBalanceWallet,
-                        title = "دفتر ديون ومزامنة سحابية",
-                        subtitle = "متابعة ديون الزبائن والموردين مع حفظ آمن لحساب متجرك"
-                    )
-                    FeatureRow(
-                        icon = Icons.Filled.CloudDone,
-                        title = "وضع الضيف أو السحابة",
-                        subtitle = "اختر المزامنة السحابية عبر Google أو الحفظ المحلي الفوري"
-                    )
-                }
-            }
-
-            if (errorMessage != null) {
-                LiquidGlassPanel(
-                    cornerRadius = 18.dp,
-                    tintColor = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = errorMessage ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    errorMessage = null
-                    isSigningIn = true
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = credentialManager,
-                        onAuthSuccess = {
-                            isSigningIn = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-                            isSigningIn = false
-                            errorMessage = msg
-                        },
-                        scope = scope,
-                        onAuthCancelled = {
-                            isSigningIn = false
-                        }
-                    )
-                },
-                enabled = !isSigningIn && !isAutoChecking,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .testTag("google_sign_in_button")
+                    .widthIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (isSigningIn || isAutoChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.5.dp
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = if (isAutoChecking) "جاري التحقق من الجلسة..." else "جاري تسجيل الدخول...",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                } else {
+                LiquidGlassPanel(
+                    cornerRadius = 24.dp,
+                    tintColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_store_hero),
+                                contentDescription = stringResource(R.string.auth_title),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(106.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
+                                contentDescription = stringResource(R.string.app_name),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 6.dp)
+                                    .size(54.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                            )
+                        }
+
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = stringResource(R.string.auth_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                LiquidGlassPanel(
+                    cornerRadius = 22.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FeatureRow(
+                            icon = Icons.Filled.Inventory2,
+                            title = "جرد شامل وأقسام متكاملة",
+                            subtitle = "إدارة 16 قسماً للأسواق مع مطابقة الجرد الفعلي والعجز والزيادة"
+                        )
+                        FeatureRow(
+                            icon = Icons.Filled.NotificationsActive,
+                            title = "رادار الصلاحية المزدوج",
+                            subtitle = "تحذير مبكر قبل الانتهاء بأسبوعين وتحذير أخير قبل أسبوع"
+                        )
+                        FeatureRow(
+                            icon = Icons.Filled.AccountBalanceWallet,
+                            title = "دفتر ديون ومزامنة سحابية",
+                            subtitle = "متابعة ديون الزبائن والموردين مع حفظ آمن لحساب متجرك"
+                        )
+                        FeatureRow(
+                            icon = Icons.Filled.CloudDone,
+                            title = "وضع الضيف أو السحابة",
+                            subtitle = "اختر المزامنة السحابية عبر Google أو الحفظ المحلي الفوري"
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = errorMessage != null) {
+                    LiquidGlassPanel(
+                        cornerRadius = 16.dp,
+                        tintColor = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = errorMessage ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        errorMessage = null
+                        isSigningIn = true
+                        onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            onAuthSuccess = {
+                                isSigningIn = false
+                                onAuthSuccess()
+                            },
+                            onAuthError = { msg ->
+                                isSigningIn = false
+                                errorMessage = msg
+                            },
+                            scope = scope,
+                            onAuthCancelled = {
+                                isSigningIn = false
+                            }
+                        )
+                    },
+                    enabled = !isSigningIn && !isAutoChecking,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("google_sign_in_button")
+                ) {
+                    if (isSigningIn || isAutoChecking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.5.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (isAutoChecking) "جاري التحقق من الجلسة..." else "جاري تسجيل الدخول...",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.VerifiedUser,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.auth_sign_in_google),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onContinueAsGuest,
+                    enabled = !isSigningIn,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("guest_sign_in_button")
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.VerifiedUser,
+                        imageVector = Icons.Filled.PersonOutline,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = stringResource(R.string.auth_sign_in_google),
+                        text = stringResource(R.string.auth_continue_as_guest),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
-            }
 
-            OutlinedButton(
-                onClick = onContinueAsGuest,
-                enabled = !isSigningIn,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("guest_sign_in_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PersonOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.auth_continue_as_guest),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    text = if (cloudConfigured) {
+                        stringResource(R.string.auth_guest_note)
+                    } else {
+                        "تُحفظ كافة المنتجات والديون والمصروفات وتقارير الجرد محلياً وبأمان على جهازك."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
-
-            Text(
-                text = if (cloudConfigured) {
-                    stringResource(R.string.auth_guest_note)
-                } else {
-                    "تُحفظ كافة المنتجات والديون والمصروفات وتقارير الجرد محلياً وبأمان على جهازك."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }
@@ -318,20 +324,20 @@ private fun FeatureRow(
     subtitle: String
 ) {
     Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.size(40.dp)
+            shape = RoundedCornerShape(11.dp),
+            modifier = Modifier.size(36.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -339,12 +345,16 @@ private fun FeatureRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

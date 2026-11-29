@@ -8,6 +8,10 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -103,16 +107,16 @@ fun onGoogleSignInClicked(
 ) {
     val auth = safeFirebaseAuth(context)
     if (auth == null) {
-        onAuthError("المزامنة السحابية غير مفعّلة في هذه النسخة، يمكنك استخدام وضع الحفظ المحلي أدناه بكامل المميزات.")
+        onAuthError("تسجيل الدخول عبر Google غير مفعل في هذه النسخة لعدم تضمين ملف إعدادات السحابة (google-services.json) عند البناء — يمكنك استخدام وضع الضيف أدناه بكامل المميزات.")
         return
     }
     val clientId = resolveDefaultWebClientId(context)
     if (clientId.isNullOrBlank()) {
-        onAuthError("إعدادات تسجيل الدخول السحابي غير مكتملة، يمكنك استخدام الحفظ المحلي أدناه.")
+        onAuthError("إعدادات عميل Google غير مكتملة في ملف google-services.json، يمكنك استخدام وضع الضيف أدناه.")
         return
     }
     if (credentialManager == null) {
-        onAuthError("خدمة تسجيل الدخول غير متوفرة على هذا الجهاز، يمكنك استخدام الحفظ المحلي.")
+        onAuthError("خدمة تسجيل الدخول عبر Google غير متوفرة على هذا الجهاز، يمكنك استخدام الحفظ المحلي.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -139,6 +143,18 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+        } catch (e: NoCredentialException) {
+            Log.w("Auth", "No Google account available on device: ${e.message}", e)
+            onAuthError("لا يوجد حساب Google مسجل أو متاح على هذا الجهاز حالياً. أضف حساباً في إعدادات الهاتف أو استخدم وضع الضيف.")
+        } catch (e: GetCredentialProviderConfigurationException) {
+            Log.e("Auth", "Credential provider missing: ${e.message}", e)
+            onAuthError("خدمات Google Play غير مهيأة على هذا الجهاز، يمكنك استخدام وضع الضيف.")
+        } catch (e: GetCredentialUnsupportedException) {
+            Log.e("Auth", "Credential manager unsupported: ${e.message}", e)
+            onAuthError("هذا الجهاز لا يدعم نافذة تسجيل دخول Google الحديثة، استخدم وضع الضيف.")
+        } catch (e: GetCredentialException) {
+            Log.e("Auth", "Credential error: ${e.type} - ${e.message}", e)
+            onAuthError("تعذر إتمام تسجيل الدخول عبر Google (${e.errorMessage ?: "تأكد من الاتصال بالإنترنت وحساب Google"}). ")
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "فشل تسجيل الدخول عبر Google")

@@ -672,7 +672,6 @@ fun MainAppScaffold(
                                     expenseSummary = expenseSummary,
                                     netEstimatedProfit = netEstimatedProfit,
                                     itemsState = itemsState,
-                                    logsState = logsState,
                                     isSyncingFx = isSyncingFx,
                                     onSignOut = {
                                         if (isGuestMode) {

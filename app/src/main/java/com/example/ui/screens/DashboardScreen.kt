@@ -108,7 +108,6 @@ fun DashboardScreen(
     expenseSummary: ExpenseSummary,
     netEstimatedProfit: Double,
     itemsState: UiState<List<InventoryItem>>,
-    logsState: UiState<List<AuditLog>>,
     isSyncingFx: Boolean,
     onSignOut: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1248,22 +1247,6 @@ fun DashboardScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                // 7. Recent Audit Logs
-                val recentLogs = (logsState as? UiState.Success)?.data?.take(3).orEmpty()
-                if (recentLogs.isNotEmpty()) {
-                    item(key = "dash_logs_header") {
-                        Text(
-                            text = "آخر حركات الجرد والمخزون",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    items(recentLogs, key = { "dash_log_${it.id}" }) { log ->
-                        AuditLogRowCard(log = log, modifier = Modifier.animateItem())
                     }
                 }
             }
