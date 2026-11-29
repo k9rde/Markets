@@ -128,7 +128,16 @@
 
 ## للتواصل مع المطور
 
-- **واتساب:** [`+9647746088000`](https://wa.me/9647746088000)
-- **إنستغرام:** [`@k9rde`](https://www.instagram.com/k9rde)
+</div>
 
+<br/>
+
+<div align="center">
+  <a href="https://wa.me/9647746088000" title="واتساب: +9647746088000">
+    <img src="docs/images/contact_whatsapp.svg" width="84" height="84" alt="واتساب" />
+  </a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.instagram.com/k9rde" title="إنستغرام: @k9rde">
+    <img src="docs/images/contact_instagram.svg" width="84" height="84" alt="إنستغرام" />
+  </a>
 </div>
