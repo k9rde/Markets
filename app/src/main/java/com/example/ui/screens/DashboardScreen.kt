@@ -246,12 +246,6 @@ fun DashboardScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         GlassIconCircleButton(
-                            icon = Icons.Filled.Search,
-                            contentDescription = "البحث الفوري في المخزون",
-                            onClick = onOpenSearch,
-                            modifier = Modifier.testTag("dashboard_header_search_button")
-                        )
-                        GlassIconCircleButton(
                             icon = Icons.Filled.Group,
                             contentDescription = "إدارة الشركاء والمزامنة",
                             onClick = onOpenPartnerManagement,
@@ -309,61 +303,6 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                }
-            }
-        }
-
-        // 1.5. Quick Search Bar on Dashboard
-        item(key = "dash_quick_search_bar") {
-            LiquidGlassPanel(
-                cornerRadius = 16.dp,
-                tintColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenSearch)
-                    .testTag("dashboard_quick_search_bar")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = "ابحث عن أي صنف (مثال: كيندر، حليب، بيبسي...) أو باركود...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.QrCodeScanner,
-                                contentDescription = "مسح باركود",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
                     }
                 }
             }
