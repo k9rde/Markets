@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,12 +115,15 @@ import com.example.ui.screens.AddEditProductSheet
 import com.example.ui.screens.AlertsScreen
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.BarcodeScannerDialog
+import com.example.ui.screens.CircularSearchButton
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DebtsScreen
 import com.example.ui.screens.ExpensesScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.LiquidGlassAmbientBackground
 import com.example.ui.screens.LiquidGlassPanel
+import com.example.ui.screens.PartnerManagementDialog
+import com.example.ui.screens.QuickProductSearchSheet
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StocktakeScreen
 import com.google.firebase.firestore.FirebaseFirestore
@@ -159,6 +165,7 @@ fun MainAppScaffold(
     )
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val activeStoreSession by viewModel.activeStoreSession.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val itemsState by viewModel.itemsState.collectAsStateWithLifecycle()
     val logsState by viewModel.auditLogsState.collectAsStateWithLifecycle()
@@ -193,8 +200,11 @@ fun MainAppScaffold(
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var templateBatchItem by remember { mutableStateOf<InventoryItem?>(null) }
     var initialScannedBarcode by remember { mutableStateOf("") }
+    var initialProductName by remember { mutableStateOf("") }
     var initialProductCategory by remember { mutableStateOf<ProductCategory?>(null) }
     var showQuickBarcodeScanner by remember { mutableStateOf(false) }
+    var showQuickProductSearchSheet by remember { mutableStateOf(false) }
+    var showPartnerManagementDialog by remember { mutableStateOf(false) }
 
     var showAddEditDebtSheet by remember { mutableStateOf(false) }
     var editingDebt by remember { mutableStateOf<DebtRecord?>(null) }
@@ -206,6 +216,12 @@ fun MainAppScaffold(
     var showSettingsScreen by remember { mutableStateOf(false) }
     var isSensitiveUnlocked by remember { mutableStateOf(false) }
     var hasNotifiedOnSession by remember(currentUserId) { mutableStateOf(false) }
+
+    val notifyReadOnly: () -> Unit = {
+        scope.launch {
+            snackbarHostState.showSnackbar("حسابك بصلاحية «شريك مشاهد» للقراءة فقط")
+        }
+    }
 
     LaunchedEffect(settings.appLockEnabled) {
         if (!settings.appLockEnabled) {
@@ -269,7 +285,9 @@ fun MainAppScaffold(
             !showAddEditProductSheet &&
             !showAddEditDebtSheet &&
             !showAddEditExpenseSheet &&
-            !showQuickBarcodeScanner
+            !showQuickBarcodeScanner &&
+            !showQuickProductSearchSheet &&
+            !showPartnerManagementDialog
     ) {
         viewModel.selectTab(MainTab.DASHBOARD)
     }
@@ -277,6 +295,11 @@ fun MainAppScaffold(
     val currentUser = if (isGuestMode) null else safeFirebaseAuth(context)?.currentUser
     val userName = if (isGuestMode) "ضيف الأسواق" else (currentUser?.displayName ?: currentUser?.email ?: "مدير الأسواق")
     val userPhoto = if (isGuestMode) null else currentUser?.photoUrl?.toString()
+    val effectiveStoreName = if (activeStoreSession.isSharedPartner && activeStoreSession.storeName.isNotBlank()) {
+        activeStoreSession.storeName
+    } else {
+        settings.storeName
+    }
 
     val navItems = listOf(
         Triple(MainTab.DASHBOARD, stringResource(R.string.nav_dashboard), Icons.Filled.Dashboard to Icons.Outlined.Dashboard),
@@ -297,7 +320,7 @@ fun MainAppScaffold(
         showSettingsScreen -> "إعدادات التطبيق والأدوات"
         showExpensesScreen -> "المصروفات وصافي الربح"
         else -> when (selectedTab) {
-            MainTab.DASHBOARD -> settings.storeName
+            MainTab.DASHBOARD -> effectiveStoreName
             MainTab.INVENTORY -> "الأقسام والمخزون"
             MainTab.STOCKTAKE -> "الجرد الفعلي والسجل"
             MainTab.ALERTS -> "تنبيهات الصلاحية والنواقص"
@@ -315,6 +338,7 @@ fun MainAppScaffold(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing,
+            floatingActionButtonPosition = FabPosition.End,
             topBar = {
                 if ((isFullSubScreen || selectedTab != MainTab.DASHBOARD) && !requiresSensitiveUnlock) {
                     Box(
@@ -416,7 +440,7 @@ fun MainAppScaffold(
             floatingActionButton = {
                 if (!requiresSensitiveUnlock && !showSettingsScreen) {
                     when {
-                        showExpensesScreen -> {
+                        showExpensesScreen && activeStoreSession.canEdit -> {
                             FloatingActionButton(
                                 onClick = {
                                     editingExpense = null
@@ -432,13 +456,14 @@ fun MainAppScaffold(
                                 Icon(Icons.Filled.Add, contentDescription = "تسجيل مصروف جديد", modifier = Modifier.size(19.dp))
                             }
                         }
-                        selectedTab == MainTab.DASHBOARD || selectedTab == MainTab.INVENTORY -> {
+                        selectedTab == MainTab.INVENTORY && activeStoreSession.canEdit -> {
                             FloatingActionButton(
                                 onClick = {
                                     editingItem = null
                                     templateBatchItem = null
                                     initialScannedBarcode = ""
-                                    initialProductCategory = if (selectedTab == MainTab.INVENTORY) selectedCategory else null
+                                    initialProductName = ""
+                                    initialProductCategory = selectedCategory
                                     showAddEditProductSheet = true
                                 },
                                 shape = RoundedCornerShape(14.dp),
@@ -451,7 +476,7 @@ fun MainAppScaffold(
                                 Icon(Icons.Filled.Add, contentDescription = "إضافة منتج جديد", modifier = Modifier.size(19.dp))
                             }
                         }
-                        selectedTab == MainTab.DEBTS -> {
+                        selectedTab == MainTab.DEBTS && activeStoreSession.canEdit -> {
                             FloatingActionButton(
                                 onClick = {
                                     editingDebt = null
@@ -473,20 +498,26 @@ fun MainAppScaffold(
             },
             bottomBar = {
                 if (!useRail && !isFullSubScreen) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        CircularSearchButton(
+                            onClick = { showQuickProductSearchSheet = true }
+                        )
+
                         LiquidGlassPanel(
-                            cornerRadius = 18.dp,
-                            modifier = Modifier.fillMaxWidth()
+                            cornerRadius = 30.dp,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -518,6 +549,7 @@ fun MainAppScaffold(
             ) {
                 if (useRail && !isFullSubScreen) {
                     NavigationRail(containerColor = Color.Transparent) {
+                        Spacer(modifier = Modifier.height(8.dp))
                         navItems.forEach { (tab, label, icons) ->
                             val selected = selectedTab == tab
                             NavigationRailItem(
@@ -633,6 +665,8 @@ fun MainAppScaffold(
                                 settings = settings,
                                 isGuestMode = isGuestMode,
                                 userName = userName,
+                                currentUserId = currentUserId,
+                                activeStoreSession = activeStoreSession,
                                 items = (itemsState as? UiState.Success)?.data.orEmpty(),
                                 debts = (debtsState as? UiState.Success)?.data.orEmpty(),
                                 expenses = (expensesState as? UiState.Success)?.data.orEmpty(),
@@ -666,9 +700,12 @@ fun MainAppScaffold(
                                     }
                                     viewModel.updateLockScope(scopeMode)
                                 },
-                                 onLoadStarterPack = viewModel::loadStarterSamplePack,
-                                 onCreateStoreInvite = viewModel::createStoreInvite,
-                                 onJoinStoreWithInvite = viewModel::joinStoreWithInvite,
+                                onLoadStarterPack = viewModel::loadStarterSamplePack,
+                                onCreateStoreInvite = viewModel::createStoreInvite,
+                                onJoinStoreWithInvite = viewModel::joinStoreWithInvite,
+                                onLeaveSharedStore = { viewModel.leaveSharedStore() },
+                                onRemoveStorePartner = viewModel::removeStorePartner,
+                                onOpenPartnerManagement = { showPartnerManagementDialog = true },
                                 appUpdateState = appUpdateState,
                                 onCheckForAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
                                 onOpenWhatsNewDialog = viewModel::openWhatsNewDialog,
@@ -686,7 +723,7 @@ fun MainAppScaffold(
                             )
                         } else if (screenKey == "EXPENSES") {
                             ExpensesScreen(
-                                storeName = settings.storeName,
+                                storeName = effectiveStoreName,
                                 currencySymbol = settings.currencySymbol,
                                 grossProfit = summary.estimatedGrossProfit,
                                 netProfit = netEstimatedProfit,
@@ -698,12 +735,18 @@ fun MainAppScaffold(
                                 onSearchChange = viewModel::setExpenseSearchQuery,
                                 onCategoryChange = viewModel::setExpenseCategoryFilter,
                                 onAddExpense = {
-                                    editingExpense = null
-                                    showAddEditExpenseSheet = true
+                                    if (!activeStoreSession.canEdit) notifyReadOnly()
+                                    else {
+                                        editingExpense = null
+                                        showAddEditExpenseSheet = true
+                                    }
                                 },
                                 onEditExpense = { exp ->
-                                    editingExpense = exp
-                                    showAddEditExpenseSheet = true
+                                    if (!activeStoreSession.canEdit) notifyReadOnly()
+                                    else {
+                                        editingExpense = exp
+                                        showAddEditExpenseSheet = true
+                                    }
                                 },
                                 onDeleteExpense = viewModel::deleteExpense,
                                 onBack = { showExpensesScreen = false }
@@ -715,6 +758,7 @@ fun MainAppScaffold(
                                     userPhotoUrl = userPhoto,
                                     isGuestMode = isGuestMode,
                                     settings = settings,
+                                    activeStoreSession = activeStoreSession,
                                     summary = summary,
                                     debtSummary = debtSummary,
                                     itemsState = itemsState,
@@ -727,8 +771,13 @@ fun MainAppScaffold(
                                         }
                                     },
                                     onOpenSettings = { showSettingsScreen = true },
+                                    onOpenPartnerManagement = { showPartnerManagementDialog = true },
                                     onOpenExpenses = { showExpensesScreen = true },
-                                    onScanBarcode = { showQuickBarcodeScanner = true },
+                                    onScanBarcode = {
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else showQuickBarcodeScanner = true
+                                    },
+                                    onOpenSearch = { showQuickProductSearchSheet = true },
                                     onLockNow = {
                                         isSensitiveUnlocked = false
                                         if (settings.lockScope == AppLockScope.APP_STARTUP) {
@@ -741,21 +790,27 @@ fun MainAppScaffold(
                                     },
                                     onSyncIraqiUsdFromSite = { viewModel.syncIraqiUsdRateFromSite(silent = false) },
                                     onAddProduct = { preselectedCategory ->
-                                        editingItem = null
-                                        templateBatchItem = null
-                                        initialScannedBarcode = ""
-                                        initialProductCategory = preselectedCategory
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = null
+                                            templateBatchItem = null
+                                            initialScannedBarcode = ""
+                                            initialProductCategory = preselectedCategory
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onNavigateTab = { viewModel.selectTab(it) },
                                     onJumpToAlerts = { viewModel.jumpToAlerts(it) },
                                     onJumpToInventory = { filter, cat -> viewModel.jumpToInventory(filter, cat) },
                                     onEditItem = { item ->
-                                        editingItem = item
-                                        templateBatchItem = null
-                                        initialScannedBarcode = ""
-                                        initialProductCategory = null
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = item
+                                            templateBatchItem = null
+                                            initialScannedBarcode = ""
+                                            initialProductCategory = null
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onDisposeExpired = { item ->
                                         viewModel.adjustStockQuantity(
@@ -800,25 +855,34 @@ fun MainAppScaffold(
                                     onSortOrderChange = viewModel::setSortOrder,
                                     onToggleGroupedView = viewModel::setGroupedProductView,
                                     onAddProduct = {
-                                        editingItem = null
-                                        templateBatchItem = null
-                                        initialScannedBarcode = ""
-                                        initialProductCategory = selectedCategory
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = null
+                                            templateBatchItem = null
+                                            initialScannedBarcode = ""
+                                            initialProductCategory = selectedCategory
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onAddBatch = { template ->
-                                        editingItem = null
-                                        templateBatchItem = template
-                                        initialScannedBarcode = ""
-                                        initialProductCategory = null
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = null
+                                            templateBatchItem = template
+                                            initialScannedBarcode = ""
+                                            initialProductCategory = null
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onEditProduct = { item ->
-                                        editingItem = item
-                                        templateBatchItem = null
-                                        initialScannedBarcode = ""
-                                        initialProductCategory = null
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = item
+                                            templateBatchItem = null
+                                            initialScannedBarcode = ""
+                                            initialProductCategory = null
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onDeleteProduct = viewModel::deleteProduct,
                                     onQuickAdjust = { item, newQty, action ->
@@ -848,10 +912,13 @@ fun MainAppScaffold(
                                     selectedFilter = alertsFilter,
                                     onFilterChange = viewModel::setAlertsFilter,
                                     onEditItem = { item ->
-                                        editingItem = item
-                                        templateBatchItem = null
-                                        initialScannedBarcode = ""
-                                        showAddEditProductSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingItem = item
+                                            templateBatchItem = null
+                                            initialScannedBarcode = ""
+                                            showAddEditProductSheet = true
+                                        }
                                     },
                                     onDisposeExpired = { item ->
                                         viewModel.adjustStockQuantity(
@@ -876,7 +943,7 @@ fun MainAppScaffold(
                                 )
 
                                 MainTab.DEBTS -> DebtsScreen(
-                                    storeName = settings.storeName,
+                                    storeName = effectiveStoreName,
                                     currencySymbol = settings.currencySymbol,
                                     debtsState = debtsState,
                                     filteredDebts = filteredDebts,
@@ -887,12 +954,18 @@ fun MainAppScaffold(
                                     onSearchChange = viewModel::setDebtSearchQuery,
                                     onFilterChange = viewModel::setDebtFilter,
                                     onAddDebt = {
-                                        editingDebt = null
-                                        showAddEditDebtSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingDebt = null
+                                            showAddEditDebtSheet = true
+                                        }
                                     },
                                     onEditDebt = { debt ->
-                                        editingDebt = debt
-                                        showAddEditDebtSheet = true
+                                        if (!activeStoreSession.canEdit) notifyReadOnly()
+                                        else {
+                                            editingDebt = debt
+                                            showAddEditDebtSheet = true
+                                        }
                                     },
                                     onRecordPayment = { debt, newPaid ->
                                         viewModel.recordDebtPayment(debt, newPaid)
@@ -905,10 +978,38 @@ fun MainAppScaffold(
                             }
                         }
                     }
+                        if (useRail && !isFullSubScreen && !requiresSensitiveUnlock) {
+                            CircularSearchButton(
+                                onClick = { showQuickProductSearchSheet = true },
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(16.dp)
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showPartnerManagementDialog) {
+        PartnerManagementDialog(
+            storeName = effectiveStoreName,
+            currencySymbol = settings.currencySymbol,
+            userName = userName,
+            currentUserId = currentUserId,
+            isGuestMode = isGuestMode,
+            isMutating = isMutating,
+            activeStoreSession = activeStoreSession,
+            onCreateStoreInvite = viewModel::createStoreInvite,
+            onJoinStoreWithInvite = viewModel::joinStoreWithInvite,
+            onLeaveSharedStore = { viewModel.leaveSharedStore() },
+            onRemoveStorePartner = viewModel::removeStorePartner,
+            onShowMessage = { msg ->
+                scope.launch { snackbarHostState.showSnackbar(msg) }
+            },
+            onDismiss = { showPartnerManagementDialog = false }
+        )
     }
 
     if (showQuickBarcodeScanner) {
@@ -927,11 +1028,50 @@ fun MainAppScaffold(
         )
     }
 
+    if (showQuickProductSearchSheet) {
+        QuickProductSearchSheet(
+            items = (itemsState as? UiState.Success)?.data.orEmpty(),
+            currencySymbol = settings.currencySymbol,
+            earlyWarningDays = settings.earlyWarningDays.toLong(),
+            finalWarningDays = settings.finalWarningDays.toLong(),
+            onDismiss = { showQuickProductSearchSheet = false },
+            onEditItem = { item ->
+                if (!activeStoreSession.canEdit) {
+                    notifyReadOnly()
+                } else {
+                    editingItem = item
+                    templateBatchItem = null
+                    initialScannedBarcode = ""
+                    initialProductName = ""
+                    initialProductCategory = null
+                    showAddEditProductSheet = true
+                }
+            },
+            onAddNewProductWithName = { newName ->
+                if (!activeStoreSession.canEdit) {
+                    notifyReadOnly()
+                } else {
+                    editingItem = null
+                    templateBatchItem = null
+                    initialScannedBarcode = ""
+                    initialProductName = newName
+                    initialProductCategory = null
+                    showAddEditProductSheet = true
+                }
+            },
+            onNavigateToInventoryWithSearch = { query ->
+                viewModel.setSearchQuery(query)
+                viewModel.selectTab(MainTab.INVENTORY)
+            }
+        )
+    }
+
     if (showAddEditProductSheet) {
         AddEditProductSheet(
             existingItem = editingItem,
             templateItemForNewBatch = templateBatchItem,
             initialScannedBarcode = initialScannedBarcode,
+            initialName = initialProductName,
             defaultCategory = initialProductCategory,
             onLookupBarcodeTemplate = viewModel::findTemplateByBarcode,
             currencySymbol = settings.currencySymbol,
@@ -943,6 +1083,7 @@ fun MainAppScaffold(
                 editingItem = null
                 templateBatchItem = null
                 initialScannedBarcode = ""
+                initialProductName = ""
                 initialProductCategory = null
             },
             onSave = { draft ->
@@ -951,6 +1092,7 @@ fun MainAppScaffold(
                     editingItem = null
                     templateBatchItem = null
                     initialScannedBarcode = ""
+                    initialProductName = ""
                     initialProductCategory = null
                 }
             }
@@ -1028,14 +1170,14 @@ private fun FloatingGlassNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(pillColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp, horizontal = 2.dp)
+            .padding(vertical = 5.dp, horizontal = 2.dp)
     ) {
         NavTabIconWithBadge(
             tab = tab,

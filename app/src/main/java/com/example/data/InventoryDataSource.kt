@@ -7,7 +7,30 @@ import com.example.model.InventoryItem
 import com.example.model.StockActionType
 import kotlinx.coroutines.flow.Flow
 
+data class ActiveStoreSession(
+    val activeStoreId: String = "",
+    val role: String = "OWNER", // OWNER, EDITOR, VIEWER
+    val storeName: String = "",
+    val memberNames: Map<String, String> = emptyMap(),
+    val memberRoles: Map<String, String> = emptyMap()
+) {
+    val canEdit: Boolean
+        get() = role == "OWNER" || role == "EDITOR"
+
+    val isSharedPartner: Boolean
+        get() = role != "OWNER" && activeStoreId.isNotBlank()
+
+    val roleArabicLabel: String
+        get() = when (role) {
+            "OWNER" -> "مالك المتجر"
+            "EDITOR" -> "شريك محرر (إضافة وتعديل وجرد)"
+            "VIEWER" -> "شريك مشاهد (مراقبة وقراءة فقط)"
+            else -> "مالك المتجر"
+        }
+}
+
 interface InventoryDataSource {
+    fun observeActiveStoreSession(userId: String): Flow<ActiveStoreSession>
     fun observeInventoryItems(userId: String): Flow<List<InventoryItem>>
     fun observeAuditLogs(userId: String): Flow<List<AuditLog>>
     fun observeDebts(userId: String): Flow<List<DebtRecord>>
@@ -38,4 +61,6 @@ interface InventoryDataSource {
 
     suspend fun createStoreInvite(role: String, pin: String, storeName: String, currencySymbol: String): Result<Pair<String, String>>
     suspend fun joinStoreWithInvite(code: String, pin: String, partnerDisplayName: String): Result<Unit>
+    suspend fun leaveSharedStore(): Result<Unit>
+    suspend fun removeStorePartner(partnerUid: String): Result<Unit>
 }

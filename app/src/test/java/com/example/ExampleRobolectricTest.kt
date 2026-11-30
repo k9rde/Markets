@@ -1,6 +1,15 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import com.example.auth.isCloudSignInConfigured
 import com.example.auth.isFirebaseAvailable
@@ -8,12 +17,15 @@ import com.example.auth.safeFirebaseAuth
 import com.example.data.ApkInstallStatus
 import com.example.data.AppUpdateService
 import com.example.data.IraqiFxService
+import com.example.data.SettingsRepository
 import com.example.data.local.GUEST_USER_ID
 import com.example.data.local.GuestInventoryDatabase
 import com.example.data.local.LocalInventoryRepository
 import com.example.model.InventoryItem
 import com.example.model.ProductCategory
 import com.example.model.StockActionType
+import com.example.ui.MainAppScaffold
+import com.example.ui.theme.MarketInventoryTheme
 import com.example.utils.NumberInputUtils
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.flow.first
@@ -23,6 +35,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,6 +45,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ExampleRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
     @Test
     fun `read string from context matches Aswaqi`() {
@@ -235,5 +251,39 @@ class ExampleRobolectricTest {
         assertTrue(logs.isNotEmpty())
         assertEquals(25L, logs.first().previousQty)
         assertEquals(-5L, logs.first().difference)
+    }
+
+    @Test
+    fun `circular search button is displayed at bottom right on home screen and opens search`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settingsRepository = SettingsRepository(context)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MarketInventoryTheme(darkTheme = true) {
+                    MainAppScaffold(
+                        currentUserId = GUEST_USER_ID,
+                        settingsRepository = settingsRepository,
+                        isGuestMode = true
+                    )
+                }
+            }
+        }
+
+        val searchButton = composeTestRule.onNodeWithTag("floating_circular_search_button")
+        searchButton.assertIsDisplayed()
+
+        val navDashboard = composeTestRule.onNodeWithTag("nav_dashboard")
+        navDashboard.assertIsDisplayed()
+
+        val searchBounds = searchButton.getUnclippedBoundsInRoot()
+        val navBounds = navDashboard.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Expected search button on bottom-right to the right of nav bar: search=$searchBounds, nav=$navBounds",
+            searchBounds.left >= navBounds.right
+        )
+
+        searchButton.performClick()
+        composeTestRule.onNodeWithText("البحث الفوري في المخزون").assertIsDisplayed()
     }
 }

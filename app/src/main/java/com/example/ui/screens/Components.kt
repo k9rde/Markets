@@ -25,14 +25,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.BakeryDining
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -793,6 +807,7 @@ fun AddEditProductSheet(
     existingItem: InventoryItem?,
     templateItemForNewBatch: InventoryItem? = null,
     initialScannedBarcode: String = "",
+    initialName: String = "",
     defaultCategory: ProductCategory? = null,
     onLookupBarcodeTemplate: (String) -> InventoryItem? = { null },
     currencySymbol: String = "د.ع",
@@ -816,7 +831,7 @@ fun AddEditProductSheet(
     val defaultExp = existingItem?.expirationDateMillis?.takeIf { it > 0L }
         ?: ExpiryEvaluator.daysOffsetFromToday(30)
 
-    var name by remember { mutableStateOf(seed?.name ?: "") }
+    var name by remember { mutableStateOf(seed?.name ?: initialName) }
     var barcode by remember {
         mutableStateOf(seed?.barcode?.takeIf { it.isNotBlank() } ?: initialScannedBarcode)
     }
@@ -1400,5 +1415,643 @@ fun AddEditProductSheet(
             },
             onDismiss = { showBarcodeScanner = false }
         )
+    }
+}
+
+@Composable
+fun CircularSearchButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = isAppInDarkSurface()
+    val shape = CircleShape
+    val fillBrush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                Color(0xFF3E6B66).copy(alpha = 0.88f),
+                Color(0xFF1F3D39).copy(alpha = 0.94f)
+            )
+        } else {
+            listOf(
+                Color(0xFFF6FBFE).copy(alpha = 0.94f),
+                Color(0xFFD5EFFA).copy(alpha = 0.86f)
+            )
+        }
+    )
+    val borderBrush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(Color.White.copy(alpha = 0.68f), Color(0xFF5EEAD4).copy(alpha = 0.34f))
+        } else {
+            listOf(Color.White.copy(alpha = 0.98f), Color(0xFF7DD3FC).copy(alpha = 0.55f))
+        }
+    )
+
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(1.5.dp, borderBrush),
+        modifier = modifier
+            .size(58.dp)
+            .minimumInteractiveComponentSize()
+            .shadow(
+                elevation = if (isDark) 10.dp else 12.dp,
+                shape = shape,
+                ambientColor = if (isDark) Color(0xFF2DD4BF).copy(alpha = 0.35f) else Color(0xFF0284C7).copy(alpha = 0.25f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.48f else 0.16f)
+            )
+            .semantics { semanticsContentDescription = "بحث فوري في المخزون" }
+            .testTag("floating_circular_search_button")
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(fillBrush, shape)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "البحث في المخزون",
+                tint = if (isDark) Color.White else Color(0xFF0F172A),
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
+private fun normalizeArabicText(text: String): String {
+    return text.trim().lowercase()
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .replace('ء', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+        .replace('ئ', 'ي')
+        .replace('ؤ', 'و')
+        .replace(Regex("[\\u064B-\\u065F]"), "")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickProductSearchSheet(
+    items: List<InventoryItem>,
+    currencySymbol: String = "د.ع",
+    earlyWarningDays: Long = 14L,
+    finalWarningDays: Long = 7L,
+    onDismiss: () -> Unit,
+    onEditItem: (InventoryItem) -> Unit,
+    onAddNewProductWithName: (String) -> Unit,
+    onNavigateToInventoryWithSearch: (String) -> Unit
+) {
+    BackHandler(enabled = true) { onDismiss() }
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var searchQuery by remember { mutableStateOf("") }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(200)
+        focusRequester.requestFocus()
+    }
+
+    val filteredItems = remember(searchQuery, items) {
+        if (searchQuery.isBlank()) {
+            emptyList()
+        } else {
+            val queryRaw = searchQuery.trim().lowercase()
+            val queryNorm = normalizeArabicText(searchQuery)
+            val tokens = queryNorm.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+            items.filter { item ->
+                val nameRaw = item.name.lowercase()
+                val nameNorm = normalizeArabicText(item.name)
+                val barcodeRaw = item.barcode.trim().lowercase()
+                val categoryNorm = normalizeArabicText(item.categoryEnum().arabicLabel)
+                val supplierNorm = normalizeArabicText(item.supplierName)
+                val notesNorm = normalizeArabicText(item.notes)
+
+                val directMatch = nameRaw.contains(queryRaw) ||
+                    nameNorm.contains(queryNorm) ||
+                    barcodeRaw.contains(queryRaw) ||
+                    categoryNorm.contains(queryNorm) ||
+                    supplierNorm.contains(queryNorm) ||
+                    notesNorm.contains(queryNorm)
+
+                val tokenMatch = tokens.isNotEmpty() && tokens.all { token ->
+                    nameNorm.contains(token) || barcodeRaw.contains(token) || categoryNorm.contains(token)
+                }
+
+                directMatch || tokenMatch
+            }
+        }
+    }
+
+    val quickSuggestedCategories = listOf(
+        "حلويات", "ألبان", "أجبان", "مشروبات", "لحوم", "منظفات", "معلبات", "مثلجات", "سناكات"
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "البحث الفوري في المخزون",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "ابحث بالاسم (مثال: كيندر، بيبسي...) أو الباركود",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "إغلاق",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Search Bar Input Field
+            LiquidGlassPanel(
+                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                            .testTag("quick_search_input_field"),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        singleLine = true,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "اكتب اسم المنتج (مثل: كيندر) أو امسح الباركود...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "مسح البحث",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = { showBarcodeScanner = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.QrCodeScanner,
+                                    contentDescription = "مسح الباركود بالكاميرا",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Body: Results OR Empty State OR Suggestions
+            if (searchQuery.isNotBlank()) {
+                if (filteredItems.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "نتائج البحث (${filteredItems.size} منتج)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        TextButton(
+                            onClick = {
+                                onNavigateToInventoryWithSearch(searchQuery)
+                                onDismiss()
+                            }
+                        ) {
+                            Text("فتح في المخزون")
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(380.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredItems, key = { it.id }) { item ->
+                            QuickSearchResultCard(
+                                item = item,
+                                currencySymbol = currencySymbol,
+                                earlyWarningDays = earlyWarningDays,
+                                finalWarningDays = finalWarningDays,
+                                onEdit = {
+                                    onEditItem(item)
+                                    onDismiss()
+                                },
+                                onJumpToInventory = {
+                                    onNavigateToInventoryWithSearch(item.name)
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    // Not found state: Offer 1-click addition of product with that name!
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(36.dp)
+                            )
+
+                            Text(
+                                text = "لم يتم العثور على «$searchQuery» في المخزون",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
+                                text = "هل هذا منتج جديد ترغب في إضافته للمحل؟",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Button(
+                                onClick = {
+                                    onAddNewProductWithName(searchQuery)
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quick_search_add_new_product_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("إضافة «$searchQuery» كمنتج جديد الآن")
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Zero-state suggestions
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "أقسام مقترحة للبحث السريع:",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickSuggestedCategories.forEach { categoryLabel ->
+                            Surface(
+                                onClick = { searchQuery = categoryLabel },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                            ) {
+                                Text(
+                                    text = categoryLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (items.isNotEmpty()) {
+                        Text(
+                            text = "أحدث المنتجات في المتجر (${items.size.coerceAtMost(5)}):",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(260.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(items.take(5), key = { it.id }) { item ->
+                                QuickSearchResultCard(
+                                    item = item,
+                                    currencySymbol = currencySymbol,
+                                    earlyWarningDays = earlyWarningDays,
+                                    finalWarningDays = finalWarningDays,
+                                    onEdit = {
+                                        onEditItem(item)
+                                        onDismiss()
+                                    },
+                                    onJumpToInventory = {
+                                        onNavigateToInventoryWithSearch(item.name)
+                                        onDismiss()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            title = "مسح باركود المنتج",
+            subtitle = "وجّه الكاميرا نحو باركود الصنف للبحث عنه فوراً",
+            onBarcodeDetected = { scannedCode: String ->
+                searchQuery = scannedCode
+                showBarcodeScanner = false
+            },
+            onDismiss = { showBarcodeScanner = false }
+        )
+    }
+}
+
+@Composable
+private fun QuickSearchResultCard(
+    item: InventoryItem,
+    currencySymbol: String,
+    earlyWarningDays: Long,
+    finalWarningDays: Long,
+    onEdit: () -> Unit,
+    onJumpToInventory: () -> Unit
+) {
+    val expiryStatus = ExpiryEvaluator.evaluate(
+        expirationDateMillis = item.expirationDateMillis,
+        earlyWarningDays = earlyWarningDays,
+        finalWarningDays = finalWarningDays
+    )
+    val alertColors = LocalAlertColors.current
+
+    val expiryBadgeColor: Color = when (expiryStatus.level) {
+        ExpiryAlertLevel.EXPIRED -> alertColors.expiredContainer
+        ExpiryAlertLevel.FINAL_WARNING_1_WEEK -> alertColors.finalWarning1WeekContainer
+        ExpiryAlertLevel.WARNING_2_WEEKS -> alertColors.warning2WeeksContainer
+        ExpiryAlertLevel.SAFE -> alertColors.safeContainer
+    }
+    val expiryTextColor: Color = when (expiryStatus.level) {
+        ExpiryAlertLevel.EXPIRED -> alertColors.expiredContent
+        ExpiryAlertLevel.FINAL_WARNING_1_WEEK -> alertColors.finalWarning1WeekContent
+        ExpiryAlertLevel.WARNING_2_WEEKS -> alertColors.warning2WeeksContent
+        ExpiryAlertLevel.SAFE -> alertColors.safeContent
+    }
+
+    Surface(
+        onClick = onEdit,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.categoryEnum().arabicLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (item.barcode.isNotBlank()) {
+                            Text(
+                                text = "• باركود: ${item.barcode}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (item.quantity <= 0L) {
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                    } else if (item.quantity <= item.minStock) {
+                        Color(0xFFF59E0B).copy(alpha = 0.18f)
+                    } else {
+                        Color(0xFF10B981).copy(alpha = 0.16f)
+                    }
+                ) {
+                    Text(
+                        text = if (item.quantity <= 0L) "نفذ" else "${item.quantity} ${item.unit}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (item.quantity <= 0L) {
+                            MaterialTheme.colorScheme.error
+                        } else if (item.quantity <= item.minStock) {
+                            Color(0xFFD97706)
+                        } else {
+                            Color(0xFF059669)
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Financial & Expiry info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "البيع: ${formatNumber(item.sellingPrice)} $currencySymbol",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (item.costPrice > 0.0) {
+                        Text(
+                            text = "التكلفة: ${formatNumber(item.costPrice)} $currencySymbol",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = expiryBadgeColor
+                ) {
+                    Text(
+                        text = ExpiryEvaluator.formatDate(item.expirationDateMillis),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = expiryTextColor,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // Action buttons row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onJumpToInventory,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text("عرض بالمخزون", style = MaterialTheme.typography.labelSmall)
+                }
+
+                Button(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(imageVector = Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("تعديل", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }

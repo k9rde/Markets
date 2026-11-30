@@ -21,13 +21,17 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class InventoryRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
@@ -38,22 +42,102 @@ class InventoryRepository(
         )
     )
 
+    @Volatile
+    private var cachedActiveStore: Pair<String, String>? = null
+
     private fun requireUserId(): String {
         return auth.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
-    private fun itemsCollection(uid: String) =
-        db.collection("users").document(uid).collection("inventory_items")
+    private fun actorDisplayName(): String {
+        return (auth.currentUser?.displayName ?: auth.currentUser?.email ?: "")
+            .trim()
+            .take(100)
+    }
 
-    private fun logsCollection(uid: String) =
-        db.collection("users").document(uid).collection("audit_logs")
+    private suspend fun resolveActiveStoreId(uid: String): String {
+        val cached = cachedActiveStore
+        if (cached != null && cached.first == uid && cached.second.isNotBlank()) {
+            return cached.second
+        }
+        val resolved = runCatching {
+            val snap = db.collection("users").document(uid).get().await()
+            snap.getString("activeStoreId")?.takeIf { it.isNotBlank() } ?: uid
+        }.getOrDefault(uid)
+        cachedActiveStore = uid to resolved
+        return resolved
+    }
 
-    private fun debtsCollection(uid: String) =
-        db.collection("users").document(uid).collection("debts")
+    override fun observeActiveStoreSession(userId: String): Flow<ActiveStoreSession> {
+        if (userId.isBlank()) {
+            return flowOf(ActiveStoreSession(activeStoreId = userId, role = "OWNER"))
+        }
+        return db.collection("users").document(userId)
+            .snapshots()
+            .flatMapLatest { userSnap ->
+                val activeStoreId = userSnap.getString("activeStoreId")
+                    ?.takeIf { it.isNotBlank() } ?: userId
+                val userRole = userSnap.getString("role")
+                    ?.takeIf { it.isNotBlank() } ?: "OWNER"
+                cachedActiveStore = userId to activeStoreId
 
-    private fun expensesCollection(uid: String) =
-        db.collection("users").document(uid).collection("expenses")
+                db.collection("stores").document(activeStoreId)
+                    .snapshots()
+                    .map { storeSnap ->
+                        if (!storeSnap.exists()) {
+                            ActiveStoreSession(
+                                activeStoreId = userId,
+                                role = "OWNER"
+                            )
+                        } else {
+                            val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)
+                                ?.entries
+                                ?.associate { it.key.toString() to it.value.toString() }
+                                ?: emptyMap()
+                            val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)
+                                ?.entries
+                                ?.associate { it.key.toString() to it.value.toString() }
+                                ?: emptyMap()
+                            val storeName = storeSnap.getString("storeName").orEmpty()
+                            val resolvedRole = memberRoles[userId] ?: userRole
+                            val isMember = activeStoreId == userId || memberRoles.containsKey(userId)
+                            if (isMember) {
+                                ActiveStoreSession(
+                                    activeStoreId = activeStoreId,
+                                    role = resolvedRole,
+                                    storeName = storeName,
+                                    memberNames = memberNames,
+                                    memberRoles = memberRoles
+                                )
+                            } else {
+                                cachedActiveStore = userId to userId
+                                ActiveStoreSession(activeStoreId = userId, role = "OWNER")
+                            }
+                        }
+                    }
+                    .catch {
+                        cachedActiveStore = userId to userId
+                        emit(ActiveStoreSession(activeStoreId = userId, role = "OWNER"))
+                    }
+            }
+            .catch {
+                cachedActiveStore = userId to userId
+                emit(ActiveStoreSession(activeStoreId = userId, role = "OWNER"))
+            }
+    }
+
+    private fun itemsCollection(storeId: String) =
+        db.collection("users").document(storeId).collection("inventory_items")
+
+    private fun logsCollection(storeId: String) =
+        db.collection("users").document(storeId).collection("audit_logs")
+
+    private fun debtsCollection(storeId: String) =
+        db.collection("users").document(storeId).collection("debts")
+
+    private fun expensesCollection(storeId: String) =
+        db.collection("users").document(storeId).collection("expenses")
 
     override fun observeInventoryItems(userId: String): Flow<List<InventoryItem>> = flow {
         val path = "users/$userId/inventory_items"
@@ -73,7 +157,7 @@ class InventoryRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                    if (exceptionToLog != null && auth.currentUser != null) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -100,7 +184,7 @@ class InventoryRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                    if (exceptionToLog != null && auth.currentUser != null) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -112,6 +196,8 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             val trimmedName = item.name.trim()
             require(trimmedName.isNotEmpty() && trimmedName.length <= 120) { "اسم المنتج مطلوب (حتى ١٢٠ حرفاً)" }
             val trimmedUnit = item.unit.trim()
@@ -125,12 +211,12 @@ class InventoryRepository(
                 "تاريخ الانتهاء يجب أن يكون بعد أو يساوي تاريخ الإنتاج"
             }
 
-            val itemRef = itemsCollection(uid).document()
-            val logRef = logsCollection(uid).document()
+            val itemRef = itemsCollection(storeId).document()
+            val logRef = logsCollection(storeId).document()
             docPath = itemRef.path
 
             val itemPayload = buildMap<String, Any> {
-                put("userId", uid)
+                put("userId", storeId)
                 put("name", trimmedName)
                 put("barcode", item.barcode.trim().take(64))
                 put("category", ProductCategory.fromRaw(item.category).name)
@@ -144,22 +230,26 @@ class InventoryRepository(
                 put("batchNumber", item.batchNumber.trim().take(64))
                 put("supplierName", item.supplierName.trim().take(100))
                 put("notes", item.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
                 put("createdAt", FieldValue.serverTimestamp())
                 put("updatedAt", FieldValue.serverTimestamp())
             }
 
-            val logPayload = mapOf(
-                "userId" to uid,
-                "itemId" to itemRef.id,
-                "itemName" to trimmedName,
-                "barcode" to item.barcode.trim().take(64),
-                "actionType" to StockActionType.CREATE.name,
-                "previousQty" to 0L,
-                "newQty" to item.quantity,
-                "difference" to item.quantity,
-                "note" to "إضافة صنف جديد للمخزون",
-                "createdAt" to FieldValue.serverTimestamp()
-            )
+            val logPayload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("itemId", itemRef.id)
+                put("itemName", trimmedName)
+                put("barcode", item.barcode.trim().take(64))
+                put("actionType", StockActionType.CREATE.name)
+                put("previousQty", 0L)
+                put("newQty", item.quantity)
+                put("difference", item.quantity)
+                put("note", "إضافة صنف جديد للمخزون")
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+            }
 
             db.runBatch { batch ->
                 batch.set(itemRef, itemPayload)
@@ -182,6 +272,8 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items/${existing.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(existing.id.isNotBlank()) { "معرف الصنف غير صالح" }
             val trimmedName = updated.name.trim()
             require(trimmedName.isNotEmpty() && trimmedName.length <= 120) { "اسم المنتج مطلوب (حتى ١٢٠ حرفاً)" }
@@ -196,40 +288,44 @@ class InventoryRepository(
                 "تاريخ الانتهاء يجب أن يكون بعد أو يساوي تاريخ الإنتاج"
             }
 
-            val itemRef = itemsCollection(uid).document(existing.id)
+            val itemRef = itemsCollection(storeId).document(existing.id)
             docPath = itemRef.path
 
-            val updatePayload = mapOf<String, Any>(
-                "name" to trimmedName,
-                "barcode" to updated.barcode.trim().take(64),
-                "category" to ProductCategory.fromRaw(updated.category).name,
-                "unit" to trimmedUnit,
-                "quantity" to updated.quantity,
-                "minStock" to updated.minStock,
-                "costPrice" to updated.costPrice,
-                "sellingPrice" to updated.sellingPrice,
-                "productionDateMillis" to ExpiryEvaluator.normalizeToUtcMidnight(updated.productionDateMillis),
-                "expirationDateMillis" to ExpiryEvaluator.normalizeToUtcMidnight(updated.expirationDateMillis),
-                "batchNumber" to updated.batchNumber.trim().take(64),
-                "supplierName" to updated.supplierName.trim().take(100),
-                "notes" to updated.notes.trim().take(300),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            val updatePayload = buildMap<String, Any> {
+                put("name", trimmedName)
+                put("barcode", updated.barcode.trim().take(64))
+                put("category", ProductCategory.fromRaw(updated.category).name)
+                put("unit", trimmedUnit)
+                put("quantity", updated.quantity)
+                put("minStock", updated.minStock)
+                put("costPrice", updated.costPrice)
+                put("sellingPrice", updated.sellingPrice)
+                put("productionDateMillis", ExpiryEvaluator.normalizeToUtcMidnight(updated.productionDateMillis))
+                put("expirationDateMillis", ExpiryEvaluator.normalizeToUtcMidnight(updated.expirationDateMillis))
+                put("batchNumber", updated.batchNumber.trim().take(64))
+                put("supplierName", updated.supplierName.trim().take(100))
+                put("notes", updated.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
 
-            val logRef = logsCollection(uid).document()
+            val logRef = logsCollection(storeId).document()
             val diff = updated.quantity - existing.quantity
-            val logPayload = mapOf(
-                "userId" to uid,
-                "itemId" to existing.id,
-                "itemName" to trimmedName,
-                "barcode" to updated.barcode.trim().take(64),
-                "actionType" to StockActionType.UPDATE.name,
-                "previousQty" to existing.quantity,
-                "newQty" to updated.quantity,
-                "difference" to diff,
-                "note" to "تحديث بيانات الصنف",
-                "createdAt" to FieldValue.serverTimestamp()
-            )
+            val logPayload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("itemId", existing.id)
+                put("itemName", trimmedName)
+                put("barcode", updated.barcode.trim().take(64))
+                put("actionType", StockActionType.UPDATE.name)
+                put("previousQty", existing.quantity)
+                put("newQty", updated.quantity)
+                put("difference", diff)
+                put("note", "تحديث بيانات الصنف")
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+            }
 
             db.runBatch { batch ->
                 batch.update(itemRef, updatePayload)
@@ -254,10 +350,12 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items/${item.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(item.id.isNotBlank()) { "معرف الصنف غير صالح" }
             require(newQuantity in 0L..1_000_000L) { "الكمية غير صالحة" }
 
-            val itemRef = itemsCollection(uid).document(item.id)
+            val itemRef = itemsCollection(storeId).document(item.id)
             docPath = itemRef.path
 
             val updatePayload = buildMap<String, Any> {
@@ -268,23 +366,27 @@ class InventoryRepository(
                 if (actionType == StockActionType.DISPOSE_EXPIRED) {
                     put("notes", note.ifBlank { "تم السحب والإتلاف لانتهاء الصلاحية" }.take(300))
                 }
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
                 put("updatedAt", FieldValue.serverTimestamp())
             }
 
-            val logRef = logsCollection(uid).document()
+            val logRef = logsCollection(storeId).document()
             val diff = newQuantity - item.quantity
-            val logPayload = mapOf(
-                "userId" to uid,
-                "itemId" to item.id,
-                "itemName" to item.name,
-                "barcode" to item.barcode.take(64),
-                "actionType" to actionType.name,
-                "previousQty" to item.quantity,
-                "newQty" to newQuantity,
-                "difference" to diff,
-                "note" to note.ifBlank { actionType.arabicLabel }.take(300),
-                "createdAt" to FieldValue.serverTimestamp()
-            )
+            val logPayload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("itemId", item.id)
+                put("itemName", item.name)
+                put("barcode", item.barcode.take(64))
+                put("actionType", actionType.name)
+                put("previousQty", item.quantity)
+                put("newQty", newQuantity)
+                put("difference", diff)
+                put("note", note.ifBlank { actionType.arabicLabel }.take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+            }
 
             db.runBatch { batch ->
                 batch.update(itemRef, updatePayload)
@@ -307,6 +409,8 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(counts.isNotEmpty()) { "لا توجد أصناف مجرودة للحفظ" }
             val nowMillis = System.currentTimeMillis()
             val cleanNote = sessionNote.trim().ifBlank { "جلسة جرد فعلي" }.take(300)
@@ -317,31 +421,35 @@ class InventoryRepository(
                     chunk.forEach { (item, actualQty) ->
                         require(item.id.isNotBlank()) { "معرف الصنف غير صالح" }
                         require(actualQty in 0L..1_000_000L) { "الكمية غير صالحة" }
-                        val itemRef = itemsCollection(uid).document(item.id)
+                        val itemRef = itemsCollection(storeId).document(item.id)
                         docPath = itemRef.path
                         batch.update(
                             itemRef,
-                            mapOf(
-                                "quantity" to actualQty,
-                                "lastCountedAtMillis" to nowMillis,
-                                "updatedAt" to FieldValue.serverTimestamp()
-                            )
+                            buildMap<String, Any> {
+                                put("quantity", actualQty)
+                                put("lastCountedAtMillis", nowMillis)
+                                put("updatedByUid", uid)
+                                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                                put("updatedAt", FieldValue.serverTimestamp())
+                            }
                         )
-                        val logRef = logsCollection(uid).document()
+                        val logRef = logsCollection(storeId).document()
                         batch.set(
                             logRef,
-                            mapOf(
-                                "userId" to uid,
-                                "itemId" to item.id,
-                                "itemName" to item.name,
-                                "barcode" to item.barcode.take(64),
-                                "actionType" to StockActionType.COUNT.name,
-                                "previousQty" to item.quantity,
-                                "newQty" to actualQty,
-                                "difference" to (actualQty - item.quantity),
-                                "note" to cleanNote,
-                                "createdAt" to FieldValue.serverTimestamp()
-                            )
+                            buildMap<String, Any> {
+                                put("userId", storeId)
+                                put("itemId", item.id)
+                                put("itemName", item.name)
+                                put("barcode", item.barcode.take(64))
+                                put("actionType", StockActionType.COUNT.name)
+                                put("previousQty", item.quantity)
+                                put("newQty", actualQty)
+                                put("difference", actualQty - item.quantity)
+                                put("note", cleanNote)
+                                put("updatedByUid", uid)
+                                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                                put("createdAt", FieldValue.serverTimestamp())
+                            }
                         )
                     }
                 }.await()
@@ -360,23 +468,27 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items/${item.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(item.id.isNotBlank()) { "معرف الصنف غير صالح" }
-            val itemRef = itemsCollection(uid).document(item.id)
+            val itemRef = itemsCollection(storeId).document(item.id)
             docPath = itemRef.path
-            val logRef = logsCollection(uid).document()
+            val logRef = logsCollection(storeId).document()
 
-            val logPayload = mapOf(
-                "userId" to uid,
-                "itemId" to item.id,
-                "itemName" to item.name,
-                "barcode" to item.barcode.take(64),
-                "actionType" to StockActionType.DELETE.name,
-                "previousQty" to item.quantity,
-                "newQty" to 0L,
-                "difference" to (-item.quantity),
-                "note" to "حذف الصنف من المخزون",
-                "createdAt" to FieldValue.serverTimestamp()
-            )
+            val logPayload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("itemId", item.id)
+                put("itemName", item.name)
+                put("barcode", item.barcode.take(64))
+                put("actionType", StockActionType.DELETE.name)
+                put("previousQty", item.quantity)
+                put("newQty", 0L)
+                put("difference", -item.quantity)
+                put("note", "حذف الصنف من المخزون")
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+            }
 
             db.runBatch { batch ->
                 batch.delete(itemRef)
@@ -410,7 +522,7 @@ class InventoryRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                    if (exceptionToLog != null && auth.currentUser != null) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -422,6 +534,8 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/debts"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             val trimmedName = debt.personName.trim()
             require(trimmedName.isNotEmpty() && trimmedName.length <= 120) { "اسم الشخص أو المورد مطلوب" }
             require(debt.totalAmount in 0.0..10_000_000.0) { "المبلغ الإجمالي غير صالح" }
@@ -430,21 +544,23 @@ class InventoryRepository(
             }
             require(debt.dueDateMillis >= 0L) { "تاريخ الاستحقاق غير صالح" }
 
-            val debtRef = debtsCollection(uid).document()
+            val debtRef = debtsCollection(storeId).document()
             docPath = debtRef.path
 
-            val payload = mapOf(
-                "userId" to uid,
-                "personName" to trimmedName,
-                "phoneNumber" to debt.phoneNumber.trim().take(30),
-                "debtType" to DebtType.fromRaw(debt.debtType).name,
-                "totalAmount" to debt.totalAmount,
-                "paidAmount" to debt.paidAmount,
-                "dueDateMillis" to if (debt.dueDateMillis > 0L) ExpiryEvaluator.normalizeToUtcMidnight(debt.dueDateMillis) else 0L,
-                "notes" to debt.notes.trim().take(300),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            val payload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("personName", trimmedName)
+                put("phoneNumber", debt.phoneNumber.trim().take(30))
+                put("debtType", DebtType.fromRaw(debt.debtType).name)
+                put("totalAmount", debt.totalAmount)
+                put("paidAmount", debt.paidAmount)
+                put("dueDateMillis", if (debt.dueDateMillis > 0L) ExpiryEvaluator.normalizeToUtcMidnight(debt.dueDateMillis) else 0L)
+                put("notes", debt.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
 
             debtRef.set(payload).await()
             Result.success(Unit)
@@ -460,6 +576,8 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/debts/${existing.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(existing.id.isNotBlank()) { "معرف الدين غير صالح" }
             val trimmedName = updated.personName.trim()
             require(trimmedName.isNotEmpty() && trimmedName.length <= 120) { "اسم الشخص أو المورد مطلوب" }
@@ -469,19 +587,21 @@ class InventoryRepository(
             }
             require(updated.dueDateMillis >= 0L) { "تاريخ الاستحقاق غير صالح" }
 
-            val debtRef = debtsCollection(uid).document(existing.id)
+            val debtRef = debtsCollection(storeId).document(existing.id)
             docPath = debtRef.path
 
-            val payload = mapOf<String, Any>(
-                "personName" to trimmedName,
-                "phoneNumber" to updated.phoneNumber.trim().take(30),
-                "debtType" to DebtType.fromRaw(updated.debtType).name,
-                "totalAmount" to updated.totalAmount,
-                "paidAmount" to updated.paidAmount,
-                "dueDateMillis" to if (updated.dueDateMillis > 0L) ExpiryEvaluator.normalizeToUtcMidnight(updated.dueDateMillis) else 0L,
-                "notes" to updated.notes.trim().take(300),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            val payload = buildMap<String, Any> {
+                put("personName", trimmedName)
+                put("phoneNumber", updated.phoneNumber.trim().take(30))
+                put("debtType", DebtType.fromRaw(updated.debtType).name)
+                put("totalAmount", updated.totalAmount)
+                put("paidAmount", updated.paidAmount)
+                put("dueDateMillis", if (updated.dueDateMillis > 0L) ExpiryEvaluator.normalizeToUtcMidnight(updated.dueDateMillis) else 0L)
+                put("notes", updated.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
 
             debtRef.update(payload).await()
             Result.success(Unit)
@@ -497,18 +617,21 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/debts/${debt.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(debt.id.isNotBlank()) { "معرف الدين غير صالح" }
             val clampedPaid = newPaidAmount.coerceIn(0.0, debt.totalAmount)
 
-            val debtRef = debtsCollection(uid).document(debt.id)
+            val debtRef = debtsCollection(storeId).document(debt.id)
             docPath = debtRef.path
 
-            debtRef.update(
-                mapOf(
-                    "paidAmount" to clampedPaid,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            val payload = buildMap<String, Any> {
+                put("paidAmount", clampedPaid)
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            debtRef.update(payload).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -522,8 +645,9 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/debts/${debt.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
             require(debt.id.isNotBlank()) { "معرف الدين غير صالح" }
-            val debtRef = debtsCollection(uid).document(debt.id)
+            val debtRef = debtsCollection(storeId).document(debt.id)
             docPath = debtRef.path
             debtRef.delete().await()
             Result.success(Unit)
@@ -553,7 +677,7 @@ class InventoryRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                    if (exceptionToLog != null && auth.currentUser != null) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -565,24 +689,28 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/expenses"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             val trimmedTitle = expense.title.trim()
             require(trimmedTitle.isNotEmpty() && trimmedTitle.length <= 120) { "عنوان المصروف مطلوب (حتى ١٢٠ حرفاً)" }
             require(expense.amount > 0.0 && expense.amount <= 10_000_000.0) { "مبلغ المصروف غير صالح" }
             require(expense.expenseDateMillis > 0L) { "تاريخ المصروف مطلوب" }
 
-            val expRef = expensesCollection(uid).document()
+            val expRef = expensesCollection(storeId).document()
             docPath = expRef.path
 
-            val payload = mapOf(
-                "userId" to uid,
-                "title" to trimmedTitle,
-                "category" to ExpenseCategory.fromRaw(expense.category).name,
-                "amount" to expense.amount,
-                "expenseDateMillis" to ExpiryEvaluator.normalizeToUtcMidnight(expense.expenseDateMillis),
-                "notes" to expense.notes.trim().take(300),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            val payload = buildMap<String, Any> {
+                put("userId", storeId)
+                put("title", trimmedTitle)
+                put("category", ExpenseCategory.fromRaw(expense.category).name)
+                put("amount", expense.amount)
+                put("expenseDateMillis", ExpiryEvaluator.normalizeToUtcMidnight(expense.expenseDateMillis))
+                put("notes", expense.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("createdAt", FieldValue.serverTimestamp())
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
 
             expRef.set(payload).await()
             Result.success(Unit)
@@ -598,23 +726,27 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/expenses/${existing.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
             require(existing.id.isNotBlank()) { "معرف المصروف غير صالح" }
             val trimmedTitle = updated.title.trim()
             require(trimmedTitle.isNotEmpty() && trimmedTitle.length <= 120) { "عنوان المصروف مطلوب (حتى ١٢٠ حرفاً)" }
             require(updated.amount > 0.0 && updated.amount <= 10_000_000.0) { "مبلغ المصروف غير صالح" }
             require(updated.expenseDateMillis > 0L) { "تاريخ المصروف مطلوب" }
 
-            val expRef = expensesCollection(uid).document(existing.id)
+            val expRef = expensesCollection(storeId).document(existing.id)
             docPath = expRef.path
 
-            val payload = mapOf<String, Any>(
-                "title" to trimmedTitle,
-                "category" to ExpenseCategory.fromRaw(updated.category).name,
-                "amount" to updated.amount,
-                "expenseDateMillis" to ExpiryEvaluator.normalizeToUtcMidnight(updated.expenseDateMillis),
-                "notes" to updated.notes.trim().take(300),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            val payload = buildMap<String, Any> {
+                put("title", trimmedTitle)
+                put("category", ExpenseCategory.fromRaw(updated.category).name)
+                put("amount", updated.amount)
+                put("expenseDateMillis", ExpiryEvaluator.normalizeToUtcMidnight(updated.expenseDateMillis))
+                put("notes", updated.notes.trim().take(300))
+                put("updatedByUid", uid)
+                if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
 
             expRef.update(payload).await()
             Result.success(Unit)
@@ -630,8 +762,9 @@ class InventoryRepository(
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/expenses/${expense.id}"
         return try {
             val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
             require(expense.id.isNotBlank()) { "معرف المصروف غير صالح" }
-            val expRef = expensesCollection(uid).document(expense.id)
+            val expRef = expensesCollection(storeId).document(expense.id)
             docPath = expRef.path
             expRef.delete().await()
             Result.success(Unit)
@@ -659,14 +792,20 @@ class InventoryRepository(
         var docPath = "stores"
         return try {
             val uid = requireUserId()
-            require(pin.length == 4 && pin.all { it.isDigit() }) { "رمز الأمان PIN يجب أن يكون 4 أرقام" }
+            val cleanPin = pin.trim()
+            require(cleanPin.length == 4 && cleanPin.all { it.isDigit() }) { "رمز الأمان PIN يجب أن يكون 4 أرقام" }
+            val cleanRole = if (role == "VIEWER") "VIEWER" else "EDITOR"
+            val safeStoreName = storeName.trim().take(60).ifEmpty { "أسواقي" }
+            val safeCurrency = currencySymbol.trim().take(10).ifEmpty { "د.ع" }
+            val ownerDisplayName = actorDisplayName().ifEmpty { "المالك" }
+
             val code = buildString {
                 append("ASW-")
                 val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
                 repeat(8) { append(chars.random()) }
             }
-            val inviteKey = hashInvite(code, pin)
-            val codeHint = "ASW-••••-••••-${code.takeLast(4)}"
+            val inviteKey = hashInvite(code, cleanPin)
+            val codeHint = "ASW-••••-${code.takeLast(4)}"
 
             val storeRef = db.collection("stores").document(uid)
             val inviteRef = db.collection("store_invites").document(inviteKey)
@@ -676,17 +815,20 @@ class InventoryRepository(
             val storePayload = if (!storeSnap.exists()) {
                 mapOf(
                     "ownerUid" to uid,
-                    "storeName" to storeName,
-                    "currencySymbol" to currencySymbol,
+                    "storeName" to safeStoreName,
+                    "currencySymbol" to safeCurrency,
                     "memberUids" to listOf(uid),
                     "editorUids" to listOf(uid),
                     "memberRoles" to mapOf(uid to "OWNER"),
-                    "memberNames" to mapOf(uid to "المالك"),
+                    "memberNames" to mapOf(uid to ownerDisplayName),
+                    "lastInviteKey" to inviteKey,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             } else {
                 mapOf(
+                    "storeName" to safeStoreName,
+                    "currencySymbol" to safeCurrency,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             }
@@ -694,8 +836,8 @@ class InventoryRepository(
             val invitePayload = mapOf(
                 "storeId" to uid,
                 "ownerUid" to uid,
-                "storeName" to storeName,
-                "role" to role,
+                "storeName" to safeStoreName,
+                "role" to cleanRole,
                 "codeHint" to codeHint,
                 "active" to true,
                 "singleUse" to true,
@@ -708,12 +850,13 @@ class InventoryRepository(
             db.runBatch { batch ->
                 if (!storeSnap.exists()) {
                     batch.set(storeRef, storePayload)
+                } else {
+                    batch.update(storeRef, storePayload)
                 }
                 batch.set(inviteRef, invitePayload)
-                batch.update(storeRef, "lastInviteKey", inviteKey, "updatedAt", FieldValue.serverTimestamp())
             }.await()
 
-            Result.success(code to pin)
+            Result.success(code to cleanPin)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -732,8 +875,9 @@ class InventoryRepository(
             val uid = requireUserId()
             val cleanCode = code.trim().uppercase()
             val cleanPin = pin.trim()
+            val cleanName = partnerDisplayName.trim().take(100).ifEmpty { "شريك" }
             require(cleanCode.length >= 6) { "كود الدعوة غير صالح" }
-            require(cleanPin.length == 4) { "رمز الأمان PIN مكون من 4 أرقام" }
+            require(cleanPin.length == 4 && cleanPin.all { it.isDigit() }) { "رمز الأمان PIN مكون من 4 أرقام" }
 
             val inviteKey = hashInvite(cleanCode, cleanPin)
             val inviteRef = db.collection("store_invites").document(inviteKey)
@@ -742,23 +886,29 @@ class InventoryRepository(
             require(inviteSnap.exists()) { "كود الدعوة أو رمز الأمان غير صحيح، أو انتهت صلاحيته" }
 
             val storeId = inviteSnap.getString("storeId") ?: throw IllegalStateException("معرف المتجر غير صالح")
+            require(storeId != uid) { "لا يمكنك الانضمام لدعوة متجرك الخاص" }
             val role = inviteSnap.getString("role") ?: "EDITOR"
             val active = inviteSnap.getBoolean("active") ?: false
+            val expiresAtMillis = inviteSnap.getLong("expiresAtMillis") ?: 0L
             require(active) { "هذه الدعوة مستخدمة مسبقاً أو غير صالحة" }
+            require(expiresAtMillis == 0L || System.currentTimeMillis() < expiresAtMillis) {
+                "انتهت صلاحية كود الدعوة، اطلب كوداً جديداً من المالك"
+            }
 
             val storeRef = db.collection("stores").document(storeId)
             val storeSnap = storeRef.get().await()
             require(storeSnap.exists()) { "بيانات المتجر المطلوبة غير موجودة" }
 
             val memberUids = (storeSnap.get("memberUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            require(!memberUids.contains(uid)) { "أنت شريك في هذا المتجر بالفعل" }
             val editorUids = (storeSnap.get("editorUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
             val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
             val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
 
-            if (!memberUids.contains(uid)) memberUids.add(uid)
+            memberUids.add(uid)
             if (role == "EDITOR" && !editorUids.contains(uid)) editorUids.add(uid)
             memberRoles[uid] = role
-            memberNames[uid] = partnerDisplayName.ifBlank { "شريك" }
+            memberNames[uid] = cleanName
 
             val userMembershipRef = db.collection("users").document(uid)
 
@@ -788,11 +938,110 @@ class InventoryRepository(
                         "userId" to uid,
                         "activeStoreId" to storeId,
                         "role" to role,
-                        "displayName" to partnerDisplayName.ifBlank { "شريك" },
+                        "displayName" to cleanName,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
             }.await()
+
+            cachedActiveStore = uid to storeId
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun leaveSharedStore(): Result<Unit> {
+        var docPath = "stores"
+        return try {
+            val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            require(storeId != uid) { "أنت مالك هذا المتجر" }
+
+            val storeRef = db.collection("stores").document(storeId)
+            val userRef = db.collection("users").document(uid)
+            docPath = storeRef.path
+            val storeSnap = storeRef.get().await()
+            val ownerName = actorDisplayName().ifEmpty { "المالك" }
+
+            db.runBatch { batch ->
+                if (storeSnap.exists()) {
+                    val memberUids = (storeSnap.get("memberUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+                    val editorUids = (storeSnap.get("editorUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+                    val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+                    val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+
+                    if (memberUids.contains(uid)) {
+                        memberUids.remove(uid)
+                        editorUids.remove(uid)
+                        memberRoles.remove(uid)
+                        memberNames.remove(uid)
+                        batch.update(
+                            storeRef,
+                            mapOf(
+                                "memberUids" to memberUids,
+                                "editorUids" to editorUids,
+                                "memberRoles" to memberRoles,
+                                "memberNames" to memberNames,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                batch.set(
+                    userRef,
+                    mapOf(
+                        "userId" to uid,
+                        "activeStoreId" to uid,
+                        "role" to "OWNER",
+                        "displayName" to ownerName,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+
+            cachedActiveStore = uid to uid
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun removeStorePartner(partnerUid: String): Result<Unit> {
+        var docPath = "stores"
+        return try {
+            val uid = requireUserId()
+            require(partnerUid.isNotBlank() && partnerUid != uid) { "معرف الشريك غير صالح" }
+            val storeRef = db.collection("stores").document(uid)
+            docPath = storeRef.path
+            val storeSnap = storeRef.get().await()
+            require(storeSnap.exists()) { "بيانات المتجر المشترك غير موجودة" }
+
+            val memberUids = (storeSnap.get("memberUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            val editorUids = (storeSnap.get("editorUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+            val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
+
+            memberUids.remove(partnerUid)
+            editorUids.remove(partnerUid)
+            memberRoles.remove(partnerUid)
+            memberNames.remove(partnerUid)
+
+            storeRef.update(
+                mapOf(
+                    "memberUids" to memberUids,
+                    "editorUids" to editorUids,
+                    "memberRoles" to memberRoles,
+                    "memberNames" to memberNames,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
 
             Result.success(Unit)
         } catch (e: CancellationException) {

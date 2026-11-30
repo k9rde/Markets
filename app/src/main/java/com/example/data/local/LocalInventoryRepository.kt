@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.withTransaction
+import com.example.data.ActiveStoreSession
 import com.example.data.InventoryDataSource
 import com.example.model.AuditLog
 import com.example.model.DebtRecord
@@ -13,6 +14,7 @@ import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -21,6 +23,9 @@ class LocalInventoryRepository(
 ) : InventoryDataSource {
 
     private val dao = database.localInventoryDao()
+
+    override fun observeActiveStoreSession(userId: String): Flow<ActiveStoreSession> =
+        flowOf(ActiveStoreSession(activeStoreId = userId, role = "OWNER"))
 
     override fun observeInventoryItems(userId: String): Flow<List<InventoryItem>> =
         dao.observeItems().map { list -> list.map { it.toDomain() } }
@@ -469,6 +474,14 @@ class LocalInventoryRepository(
         pin: String,
         partnerDisplayName: String
     ): Result<Unit> {
+        return Result.failure(IllegalStateException("ميزة مزامنة الشركاء تتطلب تسجيل الدخول بحساب Google"))
+    }
+
+    override suspend fun leaveSharedStore(): Result<Unit> {
+        return Result.failure(IllegalStateException("ميزة مزامنة الشركاء تتطلب تسجيل الدخول بحساب Google"))
+    }
+
+    override suspend fun removeStorePartner(partnerUid: String): Result<Unit> {
         return Result.failure(IllegalStateException("ميزة مزامنة الشركاء تتطلب تسجيل الدخول بحساب Google"))
     }
 }

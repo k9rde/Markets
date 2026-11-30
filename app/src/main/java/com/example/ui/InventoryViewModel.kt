@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ActiveStoreSession
 import com.example.data.AppLockScope
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
@@ -25,6 +26,7 @@ import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -149,8 +153,22 @@ class InventoryViewModel(
             initialValue = AppSettings()
         )
 
+    val activeStoreSession: StateFlow<ActiveStoreSession> =
+        repository.observeActiveStoreSession(currentUserId)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = ActiveStoreSession(activeStoreId = currentUserId, role = "OWNER")
+            )
+
+    private val activeStoreIdFlow = activeStoreSession
+        .map { it.activeStoreId.ifBlank { currentUserId } }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val itemsState: StateFlow<UiState<List<InventoryItem>>> =
-        repository.observeInventoryItems(currentUserId)
+        activeStoreIdFlow
+            .flatMapLatest { storeId -> repository.observeInventoryItems(storeId) }
             .map<List<InventoryItem>, UiState<List<InventoryItem>>> { UiState.Success(it) }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
@@ -167,8 +185,10 @@ class InventoryViewModel(
                 initialValue = UiState.Loading
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val auditLogsState: StateFlow<UiState<List<AuditLog>>> =
-        repository.observeAuditLogs(currentUserId)
+        activeStoreIdFlow
+            .flatMapLatest { storeId -> repository.observeAuditLogs(storeId) }
             .map<List<AuditLog>, UiState<List<AuditLog>>> { UiState.Success(it) }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
@@ -185,8 +205,10 @@ class InventoryViewModel(
                 initialValue = UiState.Loading
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val debtsState: StateFlow<UiState<List<DebtRecord>>> =
-        repository.observeDebts(currentUserId)
+        activeStoreIdFlow
+            .flatMapLatest { storeId -> repository.observeDebts(storeId) }
             .map<List<DebtRecord>, UiState<List<DebtRecord>>> { UiState.Success(it) }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
@@ -203,8 +225,10 @@ class InventoryViewModel(
                 initialValue = UiState.Loading
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val expensesState: StateFlow<UiState<List<ExpenseRecord>>> =
-        repository.observeExpenses(currentUserId)
+        activeStoreIdFlow
+            .flatMapLatest { storeId -> repository.observeExpenses(storeId) }
             .map<List<ExpenseRecord>, UiState<List<ExpenseRecord>>> { UiState.Success(it) }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
@@ -546,8 +570,15 @@ class InventoryViewModel(
         _stocktakeDrafts.value = emptyMap()
     }
 
+    private suspend fun ensureCanEdit(): Boolean {
+        if (activeStoreSession.value.canEdit) return true
+        _messages.send("حسابك بصلاحية «شريك مشاهد» للقراءة فقط")
+        return false
+    }
+
     fun saveProduct(existing: InventoryItem?, draft: InventoryItem, onSuccess: () -> Unit) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = if (existing == null) {
@@ -574,6 +605,7 @@ class InventoryViewModel(
         note: String = ""
     ) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.adjustStockQuantity(item, newQty.coerceIn(0L, 1_000_000L), actionType, note)
@@ -596,6 +628,7 @@ class InventoryViewModel(
 
     fun deleteProduct(item: InventoryItem) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.deleteItem(item)
@@ -623,6 +656,7 @@ class InventoryViewModel(
             return
         }
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.commitBatchStockCount(toCommit, sessionNote)
@@ -640,6 +674,7 @@ class InventoryViewModel(
 
     fun saveDebt(existing: DebtRecord?, draft: DebtRecord, onSuccess: () -> Unit) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = if (existing == null) {
@@ -661,6 +696,7 @@ class InventoryViewModel(
 
     fun recordDebtPayment(debt: DebtRecord, newPaidAmount: Double, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.recordDebtPayment(debt, newPaidAmount.coerceIn(0.0, debt.totalAmount))
@@ -683,6 +719,7 @@ class InventoryViewModel(
 
     fun deleteDebt(debt: DebtRecord) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.deleteDebt(debt)
@@ -699,6 +736,7 @@ class InventoryViewModel(
 
     fun saveExpense(existing: ExpenseRecord?, draft: ExpenseRecord, onSuccess: () -> Unit) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = if (existing == null) {
@@ -720,6 +758,7 @@ class InventoryViewModel(
 
     fun deleteExpense(expense: ExpenseRecord) {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             try {
                 val result = repository.deleteExpense(expense)
@@ -771,10 +810,45 @@ class InventoryViewModel(
             try {
                 val result = repository.joinStoreWithInvite(code, pin, partnerName)
                 result.onSuccess {
+                    _stocktakeDrafts.value = emptyMap()
                     _messages.send("تم الانضمام للمتجر المشترك بنجاح ✓")
                     onSuccess()
                 }.onFailure { err ->
                     _messages.send(err.localizedMessage ?: "كود الدعوة أو رمز الأمان غير صحيح")
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
+    fun leaveSharedStore(onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isMutating.value = true
+            try {
+                val result = repository.leaveSharedStore()
+                result.onSuccess {
+                    _stocktakeDrafts.value = emptyMap()
+                    _messages.send("تمت مغادرة المتجر المشترك والعودة لمتجرك")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر مغادرة المتجر المشترك")
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
+    fun removeStorePartner(partnerUid: String) {
+        viewModelScope.launch {
+            _isMutating.value = true
+            try {
+                val result = repository.removeStorePartner(partnerUid)
+                result.onSuccess {
+                    _messages.send("تمت إزالة الشريك من المتجر المشترك")
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر إزالة الشريك")
                 }
             } finally {
                 _isMutating.value = false
@@ -903,6 +977,7 @@ class InventoryViewModel(
 
     fun loadStarterSamplePack() {
         viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
             _isMutating.value = true
             val starterItems = listOf(
                 InventoryItem(

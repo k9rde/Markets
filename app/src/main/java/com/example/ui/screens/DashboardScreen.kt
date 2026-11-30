@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -50,8 +51,10 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -80,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.ActiveStoreSession
 import com.example.data.AppSettings
 import com.example.model.AuditLog
 import com.example.model.ExpiryAlertLevel
@@ -102,14 +106,17 @@ fun DashboardScreen(
     userPhotoUrl: String?,
     isGuestMode: Boolean,
     settings: AppSettings,
+    activeStoreSession: ActiveStoreSession = ActiveStoreSession(),
     summary: StoreSummary,
     debtSummary: DebtSummary,
     itemsState: UiState<List<InventoryItem>>,
     isSyncingFx: Boolean,
     onSignOut: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPartnerManagement: () -> Unit = {},
     onOpenExpenses: () -> Unit,
     onScanBarcode: () -> Unit,
+    onOpenSearch: () -> Unit = {},
     onLockNow: () -> Unit,
     onSyncIraqiUsdFromSite: () -> Unit,
     onAddProduct: (ProductCategory?) -> Unit,
@@ -202,9 +209,25 @@ fun DashboardScreen(
                                     .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                             )
                         }
+                        val displayedStoreName = if (activeStoreSession.isSharedPartner && activeStoreSession.storeName.isNotBlank()) {
+                            activeStoreSession.storeName
+                        } else {
+                            settings.storeName
+                        }
+                        val partnerCount = (activeStoreSession.memberRoles.size - 1).coerceAtLeast(0)
+                        val roleSubtitle = when {
+                            isGuestMode -> "ضيف • حفظ محلي"
+                            activeStoreSession.isSharedPartner ->
+                                if (activeStoreSession.canEdit) "شريك محرر • مزامنة فورية"
+                                else "شريك مشاهد (للقراءة فقط) • مزامنة"
+                            partnerCount > 0 ->
+                                "${userName.ifBlank { "المدير" }} • متجر مشترك ($partnerCount شريك)"
+                            else ->
+                                "${userName.ifBlank { "المدير" }} • سحابي"
+                        }
                         Column {
                             Text(
-                                text = settings.storeName,
+                                text = displayedStoreName,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -212,7 +235,7 @@ fun DashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isGuestMode) "ضيف • حفظ محلي" else "${userName.ifBlank { "المدير" }} • سحابي",
+                                text = roleSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
@@ -222,6 +245,18 @@ fun DashboardScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        GlassIconCircleButton(
+                            icon = Icons.Filled.Search,
+                            contentDescription = "البحث الفوري في المخزون",
+                            onClick = onOpenSearch,
+                            modifier = Modifier.testTag("dashboard_header_search_button")
+                        )
+                        GlassIconCircleButton(
+                            icon = Icons.Filled.Group,
+                            contentDescription = "إدارة الشركاء والمزامنة",
+                            onClick = onOpenPartnerManagement,
+                            modifier = Modifier.testTag("dashboard_partner_button")
+                        )
                         if (settings.appLockEnabled) {
                             GlassIconCircleButton(
                                 icon = Icons.Filled.Lock,
@@ -242,6 +277,93 @@ fun DashboardScreen(
                             onClick = onSignOut,
                             modifier = Modifier.testTag("sign_out_button")
                         )
+                    }
+                }
+            }
+        }
+
+        if (!activeStoreSession.canEdit) {
+            item(key = "dash_viewer_banner") {
+                LiquidGlassPanel(
+                    cornerRadius = 14.dp,
+                    tintColor = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Visibility,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "وضع الشريك المشاهد: مزامنة فورية للقراءة فقط بدون صلاحية تعديل",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1.5. Quick Search Bar on Dashboard
+        item(key = "dash_quick_search_bar") {
+            LiquidGlassPanel(
+                cornerRadius = 16.dp,
+                tintColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenSearch)
+                    .testTag("dashboard_quick_search_bar")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "ابحث عن أي صنف (مثال: كيندر، حليب، بيبسي...) أو باركود...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.QrCodeScanner,
+                                contentDescription = "مسح باركود",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -287,24 +409,47 @@ fun DashboardScreen(
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
+                            if (activeStoreSession.canEdit) {
+                                ControlCenterActionTile(
+                                    label = "إضافة صنف",
+                                    icon = Icons.Filled.Add,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    onClick = { onAddProduct(null) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("dashboard_add_product")
+                                )
+                            }
                             ControlCenterActionTile(
-                                label = "إضافة صنف",
-                                icon = Icons.Filled.Add,
-                                tint = MaterialTheme.colorScheme.primary,
-                                onClick = { onAddProduct(null) },
+                                label = "الشركاء",
+                                icon = Icons.Filled.Group,
+                                tint = alertColors.safeContent,
+                                onClick = onOpenPartnerManagement,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("dashboard_add_product")
+                                    .testTag("dashboard_partner_tile")
                             )
-                            ControlCenterActionTile(
-                                label = "باركود",
-                                icon = Icons.Filled.QrCodeScanner,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                onClick = onScanBarcode,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("dashboard_scan_barcode")
-                            )
+                            if (activeStoreSession.canEdit) {
+                                ControlCenterActionTile(
+                                    label = "باركود",
+                                    icon = Icons.Filled.QrCodeScanner,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    onClick = onScanBarcode,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("dashboard_scan_barcode")
+                                )
+                            } else {
+                                ControlCenterActionTile(
+                                    label = "بحث فوري",
+                                    icon = Icons.Filled.Search,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    onClick = onOpenSearch,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("dashboard_quick_search_tile")
+                                )
+                            }
                             ControlCenterActionTile(
                                 label = "المصروفات",
                                 icon = Icons.Filled.ReceiptLong,
@@ -315,10 +460,14 @@ fun DashboardScreen(
                                     .testTag("dashboard_open_expenses")
                             )
                             ControlCenterActionTile(
-                                label = "جرد فعلي",
-                                icon = Icons.AutoMirrored.Filled.FactCheck,
+                                label = if (activeStoreSession.canEdit) "جرد فعلي" else "التنبيهات",
+                                icon = if (activeStoreSession.canEdit) Icons.AutoMirrored.Filled.FactCheck else Icons.Filled.NotificationsActive,
                                 tint = MaterialTheme.colorScheme.tertiary,
-                                onClick = { onNavigateTab(MainTab.STOCKTAKE) },
+                                onClick = {
+                                    onNavigateTab(
+                                        if (activeStoreSession.canEdit) MainTab.STOCKTAKE else MainTab.ALERTS
+                                    )
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("dashboard_start_stocktake")
@@ -691,27 +840,29 @@ fun DashboardScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        onClick = { onAddProduct(activeDept) },
-                                        color = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    if (activeStoreSession.canEdit) {
+                                        Surface(
+                                            onClick = { onAddProduct(activeDept) },
+                                            color = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Add,
-                                                contentDescription = "إضافة صنف",
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = "إضافة صنف",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Add,
+                                                    contentDescription = "إضافة صنف",
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "إضافة صنف",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -789,21 +940,47 @@ fun DashboardScreen(
 
                                     Spacer(Modifier.width(6.dp))
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        if (item.quantity > 0L) {
+                                    if (activeStoreSession.canEdit) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            if (item.quantity > 0L) {
+                                                Surface(
+                                                    onClick = {
+                                                        onQuickAdjust(
+                                                            item,
+                                                            (item.quantity - 1L).coerceAtLeast(0L),
+                                                            StockActionType.STOCK_OUT
+                                                        )
+                                                    },
+                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                                ) {
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Remove,
+                                                            contentDescription = "إنقاص ١",
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             Surface(
                                                 onClick = {
                                                     onQuickAdjust(
                                                         item,
-                                                        (item.quantity - 1L).coerceAtLeast(0L),
-                                                        StockActionType.STOCK_OUT
+                                                        item.quantity + 1L,
+                                                        StockActionType.STOCK_IN
                                                     )
                                                 },
-                                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                                contentColor = MaterialTheme.colorScheme.primary,
                                                 shape = RoundedCornerShape(10.dp),
                                                 modifier = Modifier.minimumInteractiveComponentSize()
                                             ) {
@@ -812,47 +989,23 @@ fun DashboardScreen(
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Filled.Remove,
-                                                        contentDescription = "إنقاص ١",
+                                                        imageVector = Icons.Filled.Add,
+                                                        contentDescription = "زيادة ١",
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
                                             }
-                                        }
-                                        Surface(
-                                            onClick = {
-                                                onQuickAdjust(
-                                                    item,
-                                                    item.quantity + 1L,
-                                                    StockActionType.STOCK_IN
-                                                )
-                                            },
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                            contentColor = MaterialTheme.colorScheme.primary,
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            IconButton(
+                                                onClick = { onEditItem(item) },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Add,
-                                                    contentDescription = "زيادة ١",
-                                                    modifier = Modifier.size(16.dp)
+                                                    imageVector = Icons.Filled.Edit,
+                                                    contentDescription = "تعديل الصنف",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = { onEditItem(item) },
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Edit,
-                                                contentDescription = "تعديل الصنف",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
                                         }
                                     }
                                 }
@@ -862,7 +1015,7 @@ fun DashboardScreen(
                 }
 
                 // Quick onboarding strip when store inventory is still empty
-                if (allItems.isEmpty() && activeDept == null) {
+                if (allItems.isEmpty() && activeDept == null && activeStoreSession.canEdit) {
                     item(key = "dash_empty_quickstart") {
                         LiquidGlassPanel(
                             cornerRadius = 18.dp,
@@ -994,77 +1147,79 @@ fun DashboardScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Spacer(Modifier.width(6.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (status.level == ExpiryAlertLevel.EXPIRED && item.quantity > 0L) {
-                                        Surface(
-                                            onClick = { onDisposeExpired(item) },
-                                            color = Color(0xFFDC2626),
-                                            contentColor = Color.White,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.testTag("dash_dispose_${item.id}")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                Icon(Icons.Filled.DeleteSweep, contentDescription = "إتلاف", modifier = Modifier.size(14.dp))
-                                                Text("إتلاف", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    } else if (item.lowStock()) {
-                                        Surface(
-                                            onClick = { onQuickRestock(item, item.quantity + 10L) },
-                                            color = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                Icon(Icons.Filled.AddShoppingCart, contentDescription = "توريد", modifier = Modifier.size(14.dp))
-                                                Text("+١٠", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    } else if (item.quantity > 0L) {
-                                        Surface(
-                                            onClick = {
-                                                onQuickAdjust(
-                                                    item,
-                                                    (item.quantity - 1L).coerceAtLeast(0L),
-                                                    StockActionType.STOCK_OUT
-                                                )
-                                            },
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(Icons.Filled.Remove, contentDescription = "صرف قطعة", modifier = Modifier.size(14.dp))
-                                                Text("١", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    }
-
-                                    IconButton(
-                                        onClick = { onEditItem(item) },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                if (activeStoreSession.canEdit) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Edit,
-                                            contentDescription = "تعديل الصنف",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        if (status.level == ExpiryAlertLevel.EXPIRED && item.quantity > 0L) {
+                                            Surface(
+                                                onClick = { onDisposeExpired(item) },
+                                                color = Color(0xFFDC2626),
+                                                contentColor = Color.White,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.testTag("dash_dispose_${item.id}")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Icon(Icons.Filled.DeleteSweep, contentDescription = "إتلاف", modifier = Modifier.size(14.dp))
+                                                    Text("إتلاف", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        } else if (item.lowStock()) {
+                                            Surface(
+                                                onClick = { onQuickRestock(item, item.quantity + 10L) },
+                                                color = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Icon(Icons.Filled.AddShoppingCart, contentDescription = "توريد", modifier = Modifier.size(14.dp))
+                                                    Text("+١٠", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        } else if (item.quantity > 0L) {
+                                            Surface(
+                                                onClick = {
+                                                    onQuickAdjust(
+                                                        item,
+                                                        (item.quantity - 1L).coerceAtLeast(0L),
+                                                        StockActionType.STOCK_OUT
+                                                    )
+                                                },
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(Icons.Filled.Remove, contentDescription = "صرف قطعة", modifier = Modifier.size(14.dp))
+                                                    Text("١", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+
+                                        IconButton(
+                                            onClick = { onEditItem(item) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Edit,
+                                                contentDescription = "تعديل الصنف",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
