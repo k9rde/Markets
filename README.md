@@ -6,7 +6,7 @@
 
 ---
 
-[![الإصدار](https://img.shields.io/badge/RELEASE-V1.0.0-0EA5E9?style=for-the-badge)](https://github.com/k9rde/Markets/releases)
+[![الإصدار](https://img.shields.io/badge/RELEASE-V1.2.0-0EA5E9?style=for-the-badge)](https://github.com/k9rde/Markets/releases)
 [![الرخصة](https://img.shields.io/badge/LICENSE-MIT-10B981?style=for-the-badge)](LICENSE)
 ![المنصة](https://img.shields.io/badge/PLATFORM-ANDROID-6366F1?style=for-the-badge)
 ![التقنية](https://img.shields.io/badge/KOTLIN-COMPOSE-F97316?style=for-the-badge)

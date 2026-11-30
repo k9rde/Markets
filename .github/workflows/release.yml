@@ -52,12 +52,12 @@ jobs:
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Restore optional google-services.json from secret
         if: steps.meta.outputs.SHOULD_RUN == 'true'
@@ -148,15 +148,16 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.TAG }}
           name: ${{ steps.meta.outputs.TITLE }}
+          make_latest: true
           generate_release_notes: false
           body: |
             ## أسواقي — Markets (${{ steps.meta.outputs.TAG }})
 
             ### ما تم إضافته وتحديثه
-            - إضافة نافذة إشعار التحديث التلقائية فور فتح التطبيق (حتى قبل تسجيل الدخول) مع شريط تنبيه علوي عند توفر نسخة جديدة.
-            - تحسين تناسق صفحات الجرد والمخزون والتنبيهات مع شاشة الهاتف وتقليص القوائم الثابتة لمساحة عرض أكبر.
-            - إضافة زر الحذف النهائي وزر التصفير السريع داخل الجرد والتنبيهات والدفعات المجمّعة.
-            - إظهار خيار تسجيل الدخول عبر Google بشكل دائم مع التحديث المباشر من داخل التطبيق بشريط تقدم من 0% إلى 100%.
+            - إضافة زر البحث الدائري العائم أسفل يمين الشاشة بتصميم Liquid Glass (الزجاج السائل) للبحث الفوري في المخزون.
+            - نظام الشركاء والمزامنة الفورية بصلاحيتين فقط (شريك محرر / شريك مشاهد) مع التحقق المزدوج الإلزامي (كود الدعوة + رمز PIN).
+            - نقل رادار الصلاحية والمخزون إلى قسم التنبيهات فقط لتبسيط الواجهة الرئيسية.
+            - تحسين واجهة التحديث المباشر من داخل التطبيق مع دعم التثبيت السلس.
 
             ### أبرز المميزات
             - عرض منتجات كل قسم مباشرة في الصفحة الرئيسية عند الضغط عليه مع أزرار الزيادة والنقصان السريعة.

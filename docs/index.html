@@ -430,7 +430,7 @@
   <script>
     (async function loadLatestRelease() {
       try {
-        const res = await fetch('https://api.github.com/repos/k9rde/Markets/releases/latest');
+        const res = await fetch('https://api.github.com/repos/k9rde/Markets/releases/latest', { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (data.tag_name) {
