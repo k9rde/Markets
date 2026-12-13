@@ -4,63 +4,54 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'docs/version.json'
+      - 'docs/markets.apk'
+      - 'docs/index.html'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'رقم الإصدار (مثال: v1.2.0)'
-        required: true
-        default: 'v1.2.0'
-      release_name:
-        description: 'عنوان الإصدار'
-        required: true
-        default: 'أسواقي — Markets v1.2.0'
+        description: 'رقم الإصدار (اختياري - مثال: v1.2.2)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build APK & Create GitHub Release
+    name: Build APK & Signed AAB + Publish Release
     runs-on: ubuntu-latest
 
     steps:
-      - name: Determine release version
-        id: meta
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          RUN_NUM="${{ github.run_number }}"
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.tag_name }}" ]]; then
-            RAW_TAG="${{ github.event.inputs.tag_name }}"
-          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            RAW_TAG="${GITHUB_REF#refs/tags/}"
-          else
-            RAW_TAG="v1.2.${RUN_NUM}"
-          fi
-          VERSION_NAME="${RAW_TAG#v}"
-          TAG="v${VERSION_NAME}"
-          VERSION_CODE=$((1000 + RUN_NUM))
-          echo "SHOULD_RUN=true" >> "$GITHUB_OUTPUT"
-          echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
-          echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
-          echo "TITLE=أسواقي — Markets ${TAG}" >> "$GITHUB_OUTPUT"
-
       - name: Checkout repository
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
-        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '21'
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pre-flight keystore secret check & decode permanent keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing required Android signing secrets! Please configure KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          KEYSTORE_FILE="${{ github.workspace }}/release-keystore.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$KEYSTORE_FILE"
+          if [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "::error::Decoded release-keystore.jks is empty!"
+            exit 1
+          fi
+          keytool -list -v -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E "Alias name:|SHA1:|SHA256:"
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
       - name: Restore optional google-services.json from secret
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
@@ -74,54 +65,97 @@ jobs:
           if [ -f app/google-services.json ] && [ -s app/google-services.json ]; then
             echo "google-services.json is present for Firebase & Google Sign-In."
           else
-            echo "::warning::app/google-services.json is missing; Google Sign-In will be disabled in this APK."
+            echo "::warning::app/google-services.json is missing; app will run smoothly in local-first mode."
           fi
 
-      - name: Decode and verify deterministic signing keystore
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
+      - name: Bump monotonic version from docs/version.json
+        id: meta
         env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          INPUT_TAG: ${{ github.event.inputs.tag_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
         run: |
-          KEYSTORE_B64="${DEBUG_KEYSTORE_BASE64:-$SIGNING_KEYSTORE_BASE64}"
-          if [ -n "$KEYSTORE_B64" ]; then
-            printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > debug.keystore
-            echo "Restored deterministic debug.keystore from GitHub Secrets."
-          elif [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
-            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Restored deterministic debug.keystore from repository file."
-          else
-            echo "::error::Missing signing keystore! Add DEBUG_KEYSTORE_BASE64 to GitHub Repository Secrets (Settings -> Secrets and variables -> Actions)."
-            exit 1
-          fi
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name:|SHA256:"
+          python3 - <<'PY'
+          import json, os, re
+
+          manifest_path = "docs/version.json"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          old_code = int(data.get("versionCode", 1))
+          old_name = str(data.get("versionName", "1.0.0")).lstrip("vV")
+          new_code = old_code + 1
+
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+          ref_name = os.environ.get("REF_NAME", "").strip()
+          event_name = os.environ.get("EVENT_NAME", "").strip()
+
+          if event_name == "workflow_dispatch" and input_tag:
+              new_name = input_tag.lstrip("vV")
+          elif ref_name.startswith("refs/tags/v"):
+              new_name = ref_name[len("refs/tags/"):].lstrip("vV")
+          else:
+              parts = [int(p) for p in re.findall(r"\d+", old_name)[:3]]
+              while len(parts) < 3:
+                  parts.append(0)
+              parts[2] += 1
+              new_name = f"{parts[0]}.{parts[1]}.{parts[2]}"
+
+          tag = f"v{new_name}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"VERSION_CODE={new_code}\n")
+              out.write(f"VERSION_NAME={new_name}\n")
+              out.write(f"TAG={tag}\n")
+              out.write(f"TITLE=أسواقي — Markets {tag}\n")
+          print(f"Resolved version: code={new_code}, name={new_name}, tag={tag}")
+          PY
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: Accept Android SDK licenses
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
         run: |
           if [ -n "${ANDROID_HOME:-}" ] && [ -d "${ANDROID_HOME}/cmdline-tools/latest/bin" ]; then
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
       - name: Set up Gradle
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Build Android APK
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
-        run: gradle assembleDebug --no-daemon -PAPP_VERSION_CODE=${{ steps.meta.outputs.VERSION_CODE }} -PAPP_VERSION_NAME=${{ steps.meta.outputs.VERSION_NAME }}
-
-      - name: Verify APK signature matches repository keystore
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
+      - name: Build Signed Release APK & Signed AAB
+        env:
+          KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          APK_FILE=$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)
+          gradle assembleRelease bundleRelease --no-daemon --no-build-cache \
+            -PAPP_VERSION_CODE=${{ steps.meta.outputs.VERSION_CODE }} \
+            -PAPP_VERSION_NAME=${{ steps.meta.outputs.VERSION_NAME }}
+
+      - name: Verify Dual Artifacts & Certificate Parity
+        env:
+          KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          AAB_FILE=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           if [ ! -f "$APK_FILE" ]; then
-            echo "::error::Built APK not found!"
+            echo "::error::Signed release APK not found in app/build/outputs/apk/release!"
             exit 1
           fi
-          EXPECTED_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/ {gsub(/:/,"",$2); print tolower($2); exit}')
+          if [ ! -f "$AAB_FILE" ]; then
+            echo "::error::Signed release AAB not found in app/build/outputs/bundle/release!"
+            exit 1
+          fi
+
+          EXPECTED_SHA256=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | awk '/SHA256:/ {gsub(/:/,"",$2); print tolower($2); exit}')
           APKSIGNER_BIN=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$APKSIGNER_BIN" ]; then
             ACTUAL_SHA256=$("$APKSIGNER_BIN" verify --print-certs "$APK_FILE" | awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}')
@@ -131,38 +165,96 @@ jobs:
           echo "Expected SHA256: $EXPECTED_SHA256"
           echo "Actual   SHA256: $ACTUAL_SHA256"
           if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
-            echo "::error::APK signing certificate does not match debug.keystore!"
+            echo "::error::Built APK certificate does not match permanent keystore!"
             exit 1
           fi
 
-      - name: Prepare APK for Release
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
-        run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets-${{ steps.meta.outputs.TAG }}.apk"
-          cp app/build/outputs/apk/debug/*.apk "release-assets/Aswaqi-Markets.apk"
+          cp "$APK_FILE" "release-assets/markets.apk"
+          cp "$AAB_FILE" "release-assets/Markets-release.aab"
+          cp "$APK_FILE" "docs/markets.apk"
 
-      - name: Create GitHub Release
-        if: steps.meta.outputs.SHOULD_RUN == 'true'
+      - name: Update docs/version.json & docs/index.html with real APK size
+        env:
+          VERSION_CODE: ${{ steps.meta.outputs.VERSION_CODE }}
+          VERSION_NAME: ${{ steps.meta.outputs.VERSION_NAME }}
+          TAG: ${{ steps.meta.outputs.TAG }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, re
+
+          apk_path = "release-assets/markets.apk"
+          size_bytes = os.path.getsize(apk_path)
+          size_mb = f"{size_bytes / (1024 * 1024):.1f} MB"
+          today = datetime.date.today().isoformat()
+          v_code = int(os.environ["VERSION_CODE"])
+          v_name = os.environ["VERSION_NAME"]
+          tag = os.environ["TAG"]
+
+          with open("docs/version.json", "r", encoding="utf-8") as f:
+              manifest = json.load(f)
+
+          manifest["versionCode"] = v_code
+          manifest["versionName"] = v_name
+          manifest["tagName"] = tag
+          manifest["apkFileName"] = "markets.apk"
+          manifest["apkDownloadUrl"] = "https://k9rde.github.io/Markets/markets.apk"
+          manifest["fallbackApkUrl"] = "https://github.com/k9rde/Markets/releases/latest/download/markets.apk"
+          manifest["apkSizeBytes"] = size_bytes
+          manifest["apkSizeMb"] = size_mb
+          manifest["publishedDate"] = today
+
+          with open("docs/version.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+
+          with open("docs/index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+
+          html = re.sub(
+              r'(<span class="pill version" id="version-pill">)[^<]*(</span>)',
+              rf'\g<1>الإصدار {tag}\g<2>',
+              html,
+          )
+          html = re.sub(
+              r'(<span class="pill" id="size-pill">)[^<]*(</span>)',
+              rf'\g<1>الحجم: {size_mb}\g<2>',
+              html,
+          )
+          html = re.sub(
+              r'(<span id="footer-version">)[^<]*(</span>)',
+              rf'\g<1>الإصدار {v_name}\g<2>',
+              html,
+          )
+
+          with open("docs/index.html", "w", encoding="utf-8") as f:
+              f.write(html)
+          PY
+
+      - name: Commit updated docs & APK to GitHub Pages branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/version.json docs/index.html docs/markets.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): publish ${{ steps.meta.outputs.TAG }} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Publish GitHub Release (APK + Signed AAB)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.TAG }}
           name: ${{ steps.meta.outputs.TITLE }}
           make_latest: true
-          generate_release_notes: false
+          generate_release_notes: true
           body: |
             ## أسواقي — Markets (${{ steps.meta.outputs.TAG }})
 
-            ### ما تم إضافته وتحديثه
-            - إضافة زر البحث الدائري العائم أسفل يمين الشاشة بتصميم Liquid Glass (الزجاج السائل) للبحث الفوري في المخزون.
-            - نظام الشركاء والمزامنة الفورية بصلاحيتين فقط (شريك محرر / شريك مشاهد) مع التحقق المزدوج الإلزامي (كود الدعوة + رمز PIN).
-            - نقل رادار الصلاحية والمخزون إلى قسم التنبيهات فقط لتبسيط الواجهة الرئيسية.
-            - تحسين واجهة التحديث المباشر من داخل التطبيق مع دعم التثبيت السلس.
-
-            ### أبرز المميزات
-            - عرض منتجات كل قسم مباشرة في الصفحة الرئيسية عند الضغط عليه مع أزرار الزيادة والنقصان السريعة.
-            - رادار الصلاحية وتنبيهات الانتهاء على مرحلتين (١٤ يوماً و٧ أيام).
-            - ماسح الباركود بالكاميرا والفلاش مع تتبع الدفعات حسب الأقرب انتهاءً (FEFO).
-            - دفتر الديون والمستحقات مع تذكير واتساب بضغطة زر ومتابعة المصروفات وصافي الربح.
-            - تحديث تلقائي يومي لسعر صرف الدولار في السوق العراقي وحاسبة تحويل فورية.
-          files: release-assets/*.apk
+            - صفحة التحميل الرسمية: https://k9rde.github.io/Markets/?v=${{ steps.meta.outputs.VERSION_NAME }}
+            - رابط التحميل المباشر (APK): https://k9rde.github.io/Markets/markets.apk
+            - يتضمن ملف الحزمة الموقّع للنشر على متجر Google Play (`Markets-release.aab`) وملف التثبيت المباشر (`markets.apk`).
+          files: |
+            release-assets/markets.apk
+            release-assets/Markets-release.aab

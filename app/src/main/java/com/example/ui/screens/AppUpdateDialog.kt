@@ -7,7 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,13 +59,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.ApkInstallCheck
 import com.example.data.ApkInstallStatus
 import com.example.data.AppUpdateRelease
@@ -184,24 +189,38 @@ fun AppUpdateDialog(
                             else -> sky
                         }
                         Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(iconBg.copy(alpha = 0.18f))
+                            modifier = Modifier.size(44.dp)
                         ) {
-                            Icon(
-                                imageVector = when (state) {
-                                    is AppUpdateUiState.ReadyToInstall -> Icons.Filled.InstallMobile
-                                    is AppUpdateUiState.UpToDate -> Icons.Filled.CheckCircle
-                                    is AppUpdateUiState.Error -> Icons.Filled.ErrorOutline
-                                    is AppUpdateUiState.Downloading -> Icons.Filled.Download
-                                    else -> Icons.Filled.SystemUpdate
-                                },
-                                contentDescription = null,
-                                tint = iconBg,
-                                modifier = Modifier.size(18.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_aswaqi_launcher_1795813580910),
+                                contentDescription = "أسواقي",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, iconBg.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                             )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(iconBg)
+                            ) {
+                                Icon(
+                                    imageVector = when (state) {
+                                        is AppUpdateUiState.ReadyToInstall -> Icons.Filled.InstallMobile
+                                        is AppUpdateUiState.UpToDate -> Icons.Filled.CheckCircle
+                                        is AppUpdateUiState.Error -> Icons.Filled.ErrorOutline
+                                        is AppUpdateUiState.Downloading -> Icons.Filled.Download
+                                        else -> Icons.Filled.SystemUpdate
+                                    },
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
                         }
 
                         Column {

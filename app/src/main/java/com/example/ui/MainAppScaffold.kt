@@ -93,10 +93,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.auth.isFirebaseAvailable
+import com.example.auth.onGoogleSignInClicked
 import com.example.auth.safeFirebaseAuth
 import com.example.auth.signOut
 import com.example.data.AppLockScope
 import com.example.data.AppUpdateUiState
+import com.example.data.GuestCloudMigrationHelper
 import com.example.data.InventoryRepository
 import com.example.data.SettingsRepository
 import com.example.data.local.GuestInventoryDatabase
@@ -214,6 +216,7 @@ fun MainAppScaffold(
     var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
 
     var showSettingsScreen by remember { mutableStateOf(false) }
+    var isLinkingGoogleAccount by remember { mutableStateOf(false) }
     var isSensitiveUnlocked by remember { mutableStateOf(false) }
     var hasNotifiedOnSession by remember(currentUserId) { mutableStateOf(false) }
 
@@ -682,6 +685,8 @@ fun MainAppScaffold(
                                 onUpdateThresholds = viewModel::updateAlertThresholds,
                                 onResetDefaultThresholds = viewModel::resetDefaultThresholds,
                                 onToggleAutoNotify = viewModel::updateAutoNotify,
+                                onToggleAutoCheckUpdates = viewModel::updateAutoCheckUpdates,
+                                onUpdateGlassOpacity = viewModel::updateGlassOpacity,
                                 onSelectThemeMode = viewModel::updateThemeMode,
                                 onEnableAppLock = { pin, scopeMode ->
                                     isSensitiveUnlocked = true
@@ -709,6 +714,37 @@ fun MainAppScaffold(
                                 appUpdateState = appUpdateState,
                                 onCheckForAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
                                 onOpenWhatsNewDialog = viewModel::openWhatsNewDialog,
+                                isLinkingGoogleAccount = isLinkingGoogleAccount,
+                                onLinkGoogleAccount = {
+                                    if (isLinkingGoogleAccount) return@SettingsScreen
+                                    isLinkingGoogleAccount = true
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onAuthSuccess = {
+                                            scope.launch {
+                                                val migrated = GuestCloudMigrationHelper.migrateLocalDataToCloud(context)
+                                                isLinkingGoogleAccount = false
+                                                val msg = migrated.getOrNull()?.let { res ->
+                                                    if (res.totalMigrated > 0) {
+                                                        "تم ربط حساب Google ونقل ${res.totalMigrated} سجل محلي إلى السحابة بنجاح"
+                                                    } else {
+                                                        "تم ربط حساب Google بنجاح"
+                                                    }
+                                                } ?: "تم ربط حساب Google بنجاح"
+                                                snackbarHostState.showSnackbar(msg)
+                                            }
+                                        },
+                                        onAuthCancelled = {
+                                            isLinkingGoogleAccount = false
+                                        },
+                                        onAuthError = { errMsg ->
+                                            isLinkingGoogleAccount = false
+                                            scope.launch { snackbarHostState.showSnackbar(errMsg) }
+                                        }
+                                    )
+                                },
                                 onShowMessage = { msg ->
                                     scope.launch { snackbarHostState.showSnackbar(msg) }
                                 },

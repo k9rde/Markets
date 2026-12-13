@@ -114,11 +114,55 @@ class ExampleRobolectricTest {
 
     @Test
     fun `app update version comparator detects newer versions accurately`() {
-        assertTrue(AppUpdateService.isNewerVersion("v1.1.0", "1.0"))
-        assertFalse(AppUpdateService.isNewerVersion("v1.1.0", "1.1.0"))
-        assertTrue(AppUpdateService.isNewerVersion("v1.2.0", "1.1.0"))
-        assertTrue(AppUpdateService.isNewerVersion("v2.0", "1.9.9"))
-        assertFalse(AppUpdateService.isNewerVersion("v1.0.9", "1.1.0"))
+        assertTrue(AppUpdateService.isNewerVersion("v1.1.0", "1.0", remoteVersionCode = 0L, currentVersionCode = 1L))
+        assertFalse(AppUpdateService.isNewerVersion("v1.1.0", "1.1.0", remoteVersionCode = 4L, currentVersionCode = 4L))
+        assertTrue(AppUpdateService.isNewerVersion("v1.1.0", "1.1.0", remoteVersionCode = 5L, currentVersionCode = 4L))
+        assertTrue(AppUpdateService.isNewerVersion("v1.2.0", "1.1.0", remoteVersionCode = 0L, currentVersionCode = 1L))
+        assertTrue(AppUpdateService.isNewerVersion("v2.0", "1.9.9", remoteVersionCode = 0L, currentVersionCode = 1L))
+        assertFalse(AppUpdateService.isNewerVersion("v1.0.9", "1.1.0", remoteVersionCode = 10L, currentVersionCode = 4L))
+    }
+
+    @Test
+    fun `app update parser parses version json manifest and cache buster query`() {
+        assertEquals(
+            "https://k9rde.github.io/Markets/version.json?t=123456",
+            AppUpdateService.appendCacheBuster("https://k9rde.github.io/Markets/version.json", 123456L)
+        )
+        assertEquals(
+            "https://k9rde.github.io/Markets/?v=1.2.1&t=789",
+            AppUpdateService.appendCacheBuster("https://k9rde.github.io/Markets/?v=1.2.1", 789L)
+        )
+
+        val service = AppUpdateService()
+        val manifestJson = """
+            {
+              "versionCode": 5,
+              "versionName": "1.2.2",
+              "tagName": "v1.2.2",
+              "apkFileName": "markets.apk",
+              "apkDownloadUrl": "https://k9rde.github.io/Markets/markets.apk",
+              "fallbackApkUrl": "https://github.com/k9rde/Markets/releases/latest/download/markets.apk",
+              "apkSizeBytes": 16200000,
+              "publishedDate": "2026-12-13",
+              "changelog": [
+                "تحسين الأداء بسرعة 120Hz",
+                "دعم التحكم بشفافية الزجاج"
+              ]
+            }
+        """.trimIndent()
+
+        val release = service.parseVersionJsonManifest(manifestJson)
+        assertNotNull(release)
+        release!!
+        assertEquals(5L, release.versionCode)
+        assertEquals("1.2.2", release.versionName)
+        assertEquals("v1.2.2", release.tagName)
+        assertEquals("markets.apk", release.apkFileName)
+        assertEquals("https://k9rde.github.io/Markets/markets.apk", release.apkDownloadUrl)
+        assertEquals("https://github.com/k9rde/Markets/releases/latest/download/markets.apk", release.fallbackApkUrl)
+        assertEquals(16200000L, release.apkSizeBytes)
+        assertEquals("2026-12-13", release.publishedDate)
+        assertEquals(listOf("تحسين الأداء بسرعة 120Hz", "دعم التحكم بشفافية الزجاج"), release.changelogLines)
     }
 
     @Test
@@ -203,6 +247,17 @@ class ExampleRobolectricTest {
                 expectedPackageName = pkg,
                 archivePackageName = pkg,
                 archiveVersionCode = 100L,
+                installedVersionCode = 1004L,
+                archiveCertSha256 = "ABC",
+                installedCertSha256 = "ABC"
+            )
+        )
+        assertEquals(
+            ApkInstallStatus.VERSION_DOWNGRADE,
+            AppUpdateService.evaluateArchiveCompatibility(
+                expectedPackageName = pkg,
+                archivePackageName = pkg,
+                archiveVersionCode = 1004L,
                 installedVersionCode = 1004L,
                 archiveCertSha256 = "ABC",
                 installedCertSha256 = "ABC"

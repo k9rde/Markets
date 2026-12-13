@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import android.util.Log
+import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,14 @@ object AppUpdateController {
                 lastSuccessfulCheckMillis = System.currentTimeMillis()
                 lastFetchedRelease = release
                 val currentVersion = AppUpdateService.currentAppVersionName
-                if (release != null && AppUpdateService.isNewerVersion(release.versionName, currentVersion)) {
+                if (release != null &&
+                    AppUpdateService.isNewerVersion(
+                        remoteVersion = release.versionName,
+                        currentVersion = currentVersion,
+                        remoteVersionCode = release.versionCode,
+                        currentVersionCode = BuildConfig.VERSION_CODE.toLong()
+                    )
+                ) {
                     _appUpdateState.value = AppUpdateUiState.UpdateAvailable(
                         release = release,
                         currentVersion = currentVersion

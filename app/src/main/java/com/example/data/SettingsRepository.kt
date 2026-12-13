@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -50,6 +51,8 @@ data class AppSettings(
     val earlyWarningDays: Int = 14,
     val finalWarningDays: Int = 7,
     val autoNotifyOnStart: Boolean = true,
+    val autoCheckUpdates: Boolean = true,
+    val glassOpacity: Float = SettingsRepository.DEFAULT_GLASS_OPACITY,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val appLockEnabled: Boolean = false,
     val appLockPinHash: String = "",
@@ -79,6 +82,8 @@ class SettingsRepository(private val context: Context) {
         val EARLY_WARNING_DAYS = intPreferencesKey("early_warning_days")
         val FINAL_WARNING_DAYS = intPreferencesKey("final_warning_days")
         val AUTO_NOTIFY_ON_START = booleanPreferencesKey("auto_notify_on_start")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val GLASS_OPACITY = floatPreferencesKey("glass_opacity")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val APP_LOCK_PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
@@ -98,12 +103,16 @@ class SettingsRepository(private val context: Context) {
         val lockEnabled = (prefs[Keys.APP_LOCK_ENABLED] ?: false) && pinHash.isNotEmpty()
         val rawRate = prefs[Keys.IRAQI_USD_RATE_PER_100] ?: DEFAULT_IRAQI_USD_RATE_PER_100
         val safeRate = rawRate.coerceIn(MIN_IRAQI_USD_RATE_PER_100, MAX_IRAQI_USD_RATE_PER_100)
+        val safeGlassOpacity = (prefs[Keys.GLASS_OPACITY] ?: DEFAULT_GLASS_OPACITY)
+            .coerceIn(MIN_GLASS_OPACITY, MAX_GLASS_OPACITY)
         AppSettings(
             storeName = prefs[Keys.STORE_NAME]?.takeIf { it.isNotBlank() } ?: "أسواقي",
             currencySymbol = prefs[Keys.CURRENCY_SYMBOL]?.takeIf { it.isNotBlank() } ?: "د.ع",
             earlyWarningDays = earlyDays,
             finalWarningDays = finalDays,
             autoNotifyOnStart = prefs[Keys.AUTO_NOTIFY_ON_START] ?: true,
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            glassOpacity = safeGlassOpacity,
             themeMode = AppThemeMode.fromRaw(prefs[Keys.THEME_MODE]),
             appLockEnabled = lockEnabled,
             appLockPinHash = pinHash,
@@ -138,6 +147,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateAutoNotify(enabled: Boolean) {
         context.marketSettingsDataStore.edit { it[Keys.AUTO_NOTIFY_ON_START] = enabled }
+    }
+
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) {
+        context.marketSettingsDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun updateGlassOpacity(opacity: Float) {
+        val safe = opacity.coerceIn(MIN_GLASS_OPACITY, MAX_GLASS_OPACITY)
+        context.marketSettingsDataStore.edit { it[Keys.GLASS_OPACITY] = safe }
     }
 
     suspend fun updateThemeMode(mode: AppThemeMode) {
@@ -206,6 +224,9 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
+        const val DEFAULT_GLASS_OPACITY = 0.86f
+        const val MIN_GLASS_OPACITY = 0.35f
+        const val MAX_GLASS_OPACITY = 1.0f
         const val DEFAULT_IRAQI_USD_RATE_PER_100 = 150_000.0
         const val MIN_IRAQI_USD_RATE_PER_100 = 50_000.0
         const val MAX_IRAQI_USD_RATE_PER_100 = 500_000.0

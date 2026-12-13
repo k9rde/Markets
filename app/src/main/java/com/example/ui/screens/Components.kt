@@ -96,6 +96,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +173,7 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
         drawRect(
             brush = Brush.verticalGradient(
                 colors = if (isDark) {
-                    listOf(Color(0xFF050F0E), Color(0xFF091715), Color(0xFF06100F))
+                    listOf(Color(0xFF050B16), Color(0xFF091B2C), Color(0xFF06111F))
                 } else {
                     listOf(Color(0xFFDDF1EC), Color(0xFFEDF6FA), Color(0xFFE4F2EE))
                 }
@@ -180,7 +181,10 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primaryGlow.copy(alpha = if (isDark) 0.26f else 0.22f), Color.Transparent),
+                colors = listOf(
+                    (if (isDark) Color(0xFF38BDF8) else primaryGlow).copy(alpha = if (isDark) 0.18f else 0.22f),
+                    Color.Transparent
+                ),
                 center = Offset(size.width * 0.14f, size.height * 0.10f),
                 radius = size.width * 0.68f
             ),
@@ -189,7 +193,10 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.20f else 0.16f), Color.Transparent),
+                colors = listOf(
+                    (if (isDark) Color(0xFF2DD4BF) else Color(0xFF0EA5E9)).copy(alpha = if (isDark) 0.16f else 0.16f),
+                    Color.Transparent
+                ),
                 center = Offset(size.width * 0.88f, size.height * 0.28f),
                 radius = size.width * 0.58f
             ),
@@ -198,7 +205,7 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(tertiaryGlow.copy(alpha = if (isDark) 0.16f else 0.12f), Color.Transparent),
+                colors = listOf(tertiaryGlow.copy(alpha = if (isDark) 0.14f else 0.12f), Color.Transparent),
                 center = Offset(size.width * 0.20f, size.height * 0.72f),
                 radius = size.width * 0.56f
             ),
@@ -207,7 +214,10 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(secondaryGlow.copy(alpha = if (isDark) 0.18f else 0.12f), Color.Transparent),
+                colors = listOf(
+                    (if (isDark) Color(0xFF38BDF8) else secondaryGlow).copy(alpha = if (isDark) 0.14f else 0.12f),
+                    Color.Transparent
+                ),
                 center = Offset(size.width * 0.82f, size.height * 0.88f),
                 radius = size.width * 0.52f
             ),
@@ -217,6 +227,8 @@ fun LiquidGlassAmbientBackground(modifier: Modifier = Modifier) {
     }
 }
 
+val LocalGlassOpacity = compositionLocalOf { 0.86f }
+
 @Composable
 fun LiquidGlassPanel(
     modifier: Modifier = Modifier,
@@ -225,27 +237,40 @@ fun LiquidGlassPanel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDark = isAppInDarkSurface()
+    val glassOpacity = LocalGlassOpacity.current.coerceIn(0.35f, 1.0f)
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = if (tintColor != null) {
         Brush.verticalGradient(
             colors = if (isDark) {
-                listOf(tintColor.copy(alpha = 0.20f), Color(0xFF12211E).copy(alpha = 0.86f))
+                listOf(
+                    tintColor.copy(alpha = (0.22f * glassOpacity).coerceIn(0.08f, 0.30f)),
+                    Color(0xFF0A192A).copy(alpha = (0.94f * glassOpacity).coerceIn(0.28f, 0.96f))
+                )
             } else {
-                listOf(tintColor.copy(alpha = 0.13f), Color.White.copy(alpha = 0.84f))
+                listOf(
+                    tintColor.copy(alpha = (0.14f * glassOpacity).coerceIn(0.05f, 0.20f)),
+                    Color.White.copy(alpha = (0.92f * glassOpacity).coerceIn(0.28f, 0.94f))
+                )
             }
         )
     } else {
         Brush.verticalGradient(
             colors = if (isDark) {
-                listOf(Color(0xFF1A2C28).copy(alpha = 0.84f), Color(0xFF101D1A).copy(alpha = 0.88f))
+                listOf(
+                    Color(0xFF142738).copy(alpha = (0.88f * glassOpacity).coerceIn(0.25f, 0.92f)),
+                    Color(0xFF091624).copy(alpha = (0.94f * glassOpacity).coerceIn(0.30f, 0.96f))
+                )
             } else {
-                listOf(Color.White.copy(alpha = 0.90f), Color(0xFFF1F8F6).copy(alpha = 0.78f))
+                listOf(
+                    Color.White.copy(alpha = (0.94f * glassOpacity).coerceIn(0.32f, 0.96f)),
+                    Color(0xFFF1F8F6).copy(alpha = (0.84f * glassOpacity).coerceIn(0.25f, 0.88f))
+                )
             }
         )
     }
     val borderBrush = Brush.linearGradient(
         colors = if (isDark) {
-            listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
+            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
         } else {
             listOf(Color.White.copy(alpha = 0.98f), MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         }

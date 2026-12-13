@@ -1,0 +1,16 @@
+{
+  "versionCode": 4,
+  "versionName": "1.2.1",
+  "tagName": "v1.2.1",
+  "apkFileName": "markets.apk",
+  "apkDownloadUrl": "https://k9rde.github.io/Markets/markets.apk",
+  "fallbackApkUrl": "https://github.com/k9rde/Markets/releases/latest/download/markets.apk",
+  "apkSizeBytes": 0,
+  "apkSizeMb": "0.0 MB",
+  "publishedDate": "2026-12-13",
+  "changelog": [
+    "إضافة شريط التحكم المباشر بشفافية الزجاج (Liquid Glass) من الإعدادات بأداء فائق السلاسة 120Hz.",
+    "ترقية نظام التحديث المباشر بمصدرين (GitHub Pages + GitHub Releases) مع كسر التخزين المؤقت وفحص التوقيع.",
+    "إمكانية ربط حساب Google من وضع الضيف ونقل البيانات المحلية إلى السحابة تلقائياً."
+  ]
+}

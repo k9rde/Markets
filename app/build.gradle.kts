@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import groovy.json.JsonSlurper
 
 plugins {
   alias(libs.plugins.android.application)
@@ -16,8 +17,20 @@ android {
     applicationId = "com.aistudio.marketinventory.kqxmrw"
     minSdk = 24
     targetSdk = 36
-    val ciVersionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toIntOrNull() ?: 3
-    val ciVersionName = (project.findProperty("APP_VERSION_NAME") as? String)?.takeIf { it.isNotBlank() } ?: "1.2.0"
+    val versionManifestFile = rootDir.resolve("docs/version.json")
+    val parsedManifest = if (versionManifestFile.exists()) {
+      @Suppress("UNCHECKED_CAST")
+      JsonSlurper().parse(versionManifestFile) as? Map<String, Any?>
+    } else {
+      null
+    }
+    val manifestVersionCode = (parsedManifest?.get("versionCode") as? Number)?.toInt()
+      ?: error("Missing versionCode in docs/version.json")
+    val manifestVersionName = parsedManifest?.get("versionName")?.toString()?.takeIf { it.isNotBlank() }
+      ?: error("Missing versionName in docs/version.json")
+
+    val ciVersionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toIntOrNull() ?: manifestVersionCode
+    val ciVersionName = (project.findProperty("APP_VERSION_NAME") as? String)?.takeIf { it.isNotBlank() } ?: manifestVersionName
     versionCode = ciVersionCode
     versionName = ciVersionName
 
@@ -31,14 +44,18 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
+      enableV1Signing = true
+      enableV2Signing = true
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
+      enableV1Signing = true
+      enableV2Signing = true
     }
   }
 

@@ -35,6 +35,7 @@ import com.example.data.local.GUEST_USER_ID
 import com.example.ui.MainAppScaffold
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.AppUpdateDialog
+import com.example.ui.screens.LocalGlassOpacity
 import com.example.ui.theme.MarketInventoryTheme
 import com.google.firebase.auth.FirebaseAuth
 
@@ -70,7 +71,10 @@ class MainActivity : FragmentActivity() {
                 onDispose {}
             }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalGlassOpacity provides appSettings.glassOpacity
+            ) {
                 MarketInventoryTheme(darkTheme = useDarkTheme) {
                     AppContent(
                         settingsRepository = settingsRepository,
@@ -117,15 +121,17 @@ fun AppContent(
     val appUpdateState by AppUpdateController.appUpdateState.collectAsStateWithLifecycle()
     val showUpdateDialog by AppUpdateController.showUpdateDialog.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(appSettings.autoCheckUpdates) {
         AppUpdateService.clearCachedUpdates(context)
-        AppUpdateController.checkForAppUpdate(silent = true)
+        if (appSettings.autoCheckUpdates) {
+            AppUpdateController.checkForAppUpdate(silent = true)
+        }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, appSettings.autoCheckUpdates) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
+            if (event == Lifecycle.Event.ON_RESUME && appSettings.autoCheckUpdates) {
                 AppUpdateController.checkForAppUpdate(silent = true)
             }
         }

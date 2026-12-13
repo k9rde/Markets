@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -48,9 +49,11 @@ data class ApkInstallCheck(
 data class AppUpdateRelease(
     val tagName: String,
     val versionName: String,
+    val versionCode: Long = 0L,
     val releaseTitle: String,
     val changelogLines: List<String>,
     val apkDownloadUrl: String,
+    val fallbackApkUrl: String? = null,
     val apkFileName: String,
     val apkSizeBytes: Long,
     val publishedDate: String
@@ -101,16 +104,30 @@ class AppUpdateService(
     suspend fun fetchLatestRelease(): Result<AppUpdateRelease?> = withContext(Dispatchers.IO) {
         var lastError: Throwable? = null
 
-        val primary = try {
-            fetchSingleRelease(LATEST_RELEASE_URL)
+        // Source 1 (Primary): GitHub Pages docs/version.json with cache-busting
+        val pagesManifest = try {
+            fetchFromPagesVersionJson(PAGES_VERSION_JSON_URL)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             lastError = e
             null
         }
-        if (primary != null) {
-            return@withContext Result.success(primary)
+
+        // Source 2 (Fallback): GitHub Releases API latest
+        val githubLatest = try {
+            fetchSingleRelease(LATEST_RELEASE_URL)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (lastError == null) lastError = e
+            null
+        }
+
+        // Pick whichever valid source has the higher version (prevents CDN propagation delay lag)
+        val bestFromPrimaryOrApi = chooseBestRelease(pagesManifest, githubLatest)
+        if (bestFromPrimaryOrApi != null) {
+            return@withContext Result.success(bestFromPrimaryOrApi)
         }
 
         val listFallback = try {
@@ -144,10 +161,92 @@ class AppUpdateService(
         }
     }
 
-    private fun fetchReleaseFromWebRedirect(): AppUpdateRelease? {
-        val request = Request.Builder()
-            .url(WEB_LATEST_RELEASE_URL)
+    private fun chooseBestRelease(first: AppUpdateRelease?, second: AppUpdateRelease?): AppUpdateRelease? {
+        if (first == null) return second
+        if (second == null) return first
+        return if (
+            isNewerVersion(
+                remoteVersion = second.versionName,
+                currentVersion = first.versionName,
+                remoteVersionCode = second.versionCode,
+                currentVersionCode = first.versionCode
+            )
+        ) {
+            second
+        } else {
+            first
+        }
+    }
+
+    private fun noCacheRequestBuilder(url: String): Request.Builder {
+        return Request.Builder()
+            .url(appendCacheBuster(url))
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .header("Cache-Control", "no-cache, no-store, must-revalidate")
+            .header("Pragma", "no-cache")
+            .header("Expires", "0")
             .header("User-Agent", USER_AGENT)
+    }
+
+    private fun fetchFromPagesVersionJson(url: String): AppUpdateRelease? {
+        val request = noCacheRequestBuilder(url)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code == 404) return null
+            if (!response.isSuccessful) {
+                error("HTTP ${response.code}")
+            }
+            val body = response.body?.string()?.trim().orEmpty()
+            if (body.isEmpty() || !body.startsWith("{")) return null
+            return parseVersionJsonManifest(body)
+        }
+    }
+
+    internal fun parseVersionJsonManifest(jsonText: String): AppUpdateRelease? {
+        val obj = JSONObject(jsonText)
+        val rawVersion = obj.optString("versionName").trim()
+        val rawTag = obj.optString("tagName").trim().ifBlank {
+            if (rawVersion.isNotEmpty()) "v${normalizeVersionString(rawVersion)}" else ""
+        }
+        val versionName = normalizeVersionString(rawVersion.ifBlank { rawTag })
+        if (versionName.isEmpty()) return null
+
+        val versionCode = obj.optLong("versionCode", 0L)
+        val apkFileName = obj.optString("apkFileName").trim().ifBlank { PREFERRED_APK_NAME }
+        val apkDownloadUrl = obj.optString("apkDownloadUrl").trim().ifBlank { DIRECT_PAGES_APK_URL }
+        val fallbackApkUrl = obj.optString("fallbackApkUrl").trim().ifBlank { DIRECT_RELEASE_APK_FALLBACK_URL }
+        val apkSizeBytes = obj.optLong("apkSizeBytes", 0L)
+        val publishedDate = obj.optString("publishedDate").trim().take(10)
+
+        val changelogArray = obj.optJSONArray("changelog")
+        val notes = buildList {
+            if (changelogArray != null) {
+                for (i in 0 until changelogArray.length()) {
+                    val line = changelogArray.optString(i).trim()
+                    if (line.isNotEmpty()) add(line)
+                }
+            }
+        }.ifEmpty { currentVersionChangelog }
+
+        return AppUpdateRelease(
+            tagName = rawTag.ifBlank { "v$versionName" },
+            versionName = versionName,
+            versionCode = versionCode,
+            releaseTitle = "أسواقي ${rawTag.ifBlank { "v$versionName" }}",
+            changelogLines = notes,
+            apkDownloadUrl = apkDownloadUrl,
+            fallbackApkUrl = fallbackApkUrl,
+            apkFileName = apkFileName,
+            apkSizeBytes = apkSizeBytes,
+            publishedDate = publishedDate
+        )
+    }
+
+    private fun fetchReleaseFromWebRedirect(): AppUpdateRelease? {
+        val request = noCacheRequestBuilder(WEB_LATEST_RELEASE_URL)
             .get()
             .build()
 
@@ -168,10 +267,12 @@ class AppUpdateService(
             return AppUpdateRelease(
                 tagName = rawTag,
                 versionName = normalizeVersionString(rawTag),
+                versionCode = 0L,
                 releaseTitle = "أسواقي $rawTag",
                 changelogLines = currentVersionChangelog,
-                apkDownloadUrl = DIRECT_APK_FALLBACK_URL,
-                apkFileName = "Aswaqi-Markets.apk",
+                apkDownloadUrl = DIRECT_RELEASE_APK_FALLBACK_URL,
+                fallbackApkUrl = DIRECT_PAGES_APK_URL,
+                apkFileName = PREFERRED_APK_NAME,
                 apkSizeBytes = 0L,
                 publishedDate = ""
             )
@@ -179,10 +280,8 @@ class AppUpdateService(
     }
 
     private fun fetchSingleRelease(url: String): AppUpdateRelease? {
-        val request = Request.Builder()
-            .url(url)
+        val request = noCacheRequestBuilder(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", USER_AGENT)
             .get()
             .build()
 
@@ -198,10 +297,8 @@ class AppUpdateService(
     }
 
     private fun fetchFirstFromReleasesList(url: String): AppUpdateRelease? {
-        val request = Request.Builder()
-            .url(url)
+        val request = noCacheRequestBuilder(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", USER_AGENT)
             .get()
             .build()
 
@@ -247,7 +344,10 @@ class AppUpdateService(
             val url = asset.optString("browser_download_url").trim()
             val size = asset.optLong("size", 0L)
             if (name.endsWith(".apk", ignoreCase = true) && url.isNotEmpty()) {
-                if (preferredUrl.isEmpty() || name.equals("Aswaqi-Markets.apk", ignoreCase = true)) {
+                val isHighestPriority = name.equals(PREFERRED_APK_NAME, ignoreCase = true)
+                val isLegacyPriority = name.equals(LEGACY_APK_NAME, ignoreCase = true) &&
+                    !preferredName.equals(PREFERRED_APK_NAME, ignoreCase = true)
+                if (preferredUrl.isEmpty() || isHighestPriority || isLegacyPriority) {
                     preferredUrl = url
                     preferredName = name
                     preferredSize = size
@@ -258,16 +358,18 @@ class AppUpdateService(
         if (preferredUrl.isEmpty()) return null
 
         val notes = parseChangelogLines(rawBody).ifEmpty {
-            listOf("تحسينات عامة على الأداء والاستقرار وإصلاح المشاكل")
+            currentVersionChangelog
         }
 
         return AppUpdateRelease(
             tagName = tagName,
             versionName = versionName,
+            versionCode = 0L,
             releaseTitle = releaseTitle,
             changelogLines = notes,
             apkDownloadUrl = preferredUrl,
-            apkFileName = preferredName.ifBlank { "Aswaqi-Markets.apk" },
+            fallbackApkUrl = DIRECT_PAGES_APK_URL,
+            apkFileName = preferredName.ifBlank { PREFERRED_APK_NAME },
             apkSizeBytes = preferredSize,
             publishedDate = publishedDate
         )
@@ -294,87 +396,109 @@ class AppUpdateService(
             )
         )
 
-        val request = Request.Builder()
-            .url(release.apkDownloadUrl)
-            .header("User-Agent", USER_AGENT)
-            .get()
-            .build()
+        val candidateUrls = buildList {
+            if (release.apkDownloadUrl.isNotBlank()) add(release.apkDownloadUrl)
+            val fallback = release.fallbackApkUrl
+            if (!fallback.isNullOrBlank() && fallback != release.apkDownloadUrl) add(fallback)
+        }
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                error("تعذر تنزيل التحديث (HTTP ${response.code})")
-            }
-            val body = response.body ?: error("ملف التحديث فارغ من الخادم")
-            val contentLength = body.contentLength()
-            val totalBytes = when {
-                contentLength > 0L -> contentLength
-                release.apkSizeBytes > 0L -> release.apkSizeBytes
-                else -> 0L
-            }
+        var lastDownloadError: Throwable? = null
+        var succeeded = false
 
+        for (candidateUrl in candidateUrls) {
+            if (partFile.exists()) partFile.delete()
+            val request = noCacheRequestBuilder(candidateUrl)
+                .get()
+                .build()
             try {
-                body.byteStream().use { input ->
-                    FileOutputStream(partFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
-                        var downloaded = 0L
-                        var lastPercent = 0
-                        var lastEmitTime = System.currentTimeMillis()
-
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-
-                            val percent = if (totalBytes > 0L) {
-                                ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
-                            } else {
-                                0
-                            }
-                            val now = System.currentTimeMillis()
-                            if (percent > lastPercent || (now - lastEmitTime) >= 150L) {
-                                lastPercent = percent
-                                lastEmitTime = now
-                                emit(
-                                    DownloadProgress(
-                                        progressPercent = percent,
-                                        downloadedBytes = downloaded,
-                                        totalBytes = if (totalBytes > 0L) totalBytes else downloaded
-                                    )
-                                )
-                            }
-                        }
-                        output.flush()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        error("تعذر تنزيل التحديث (HTTP ${response.code})")
                     }
-                }
+                    val contentType = response.header("Content-Type").orEmpty()
+                    if (contentType.contains("text/html", ignoreCase = true)) {
+                        error("الخادم أعاد صفحة HTML بدلاً من ملف APK")
+                    }
+                    val body = response.body ?: error("ملف التحديث فارغ من الخادم")
+                    val contentLength = body.contentLength()
+                    val totalBytes = when {
+                        contentLength > 0L -> contentLength
+                        release.apkSizeBytes > 0L -> release.apkSizeBytes
+                        else -> 0L
+                    }
 
-                currentCoroutineContext().ensureActive()
+                    body.byteStream().use { input ->
+                        FileOutputStream(partFile).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            var downloaded = 0L
+                            var lastPercent = 0
+                            var lastEmitTime = System.currentTimeMillis()
 
-                if (!isValidApkZipHeader(partFile)) {
-                    partFile.delete()
-                    error("الملف الذي تم تنزيله غير صالح للتثبيت")
-                }
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
 
-                if (targetFile.exists()) targetFile.delete()
-                if (!partFile.renameTo(targetFile)) {
-                    partFile.copyTo(targetFile, overwrite = true)
-                    partFile.delete()
-                }
+                                val percent = if (totalBytes > 0L) {
+                                    ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                } else {
+                                    0
+                                }
+                                val now = System.currentTimeMillis()
+                                if (percent > lastPercent || (now - lastEmitTime) >= 150L) {
+                                    lastPercent = percent
+                                    lastEmitTime = now
+                                    emit(
+                                        DownloadProgress(
+                                            progressPercent = percent,
+                                            downloadedBytes = downloaded,
+                                            totalBytes = if (totalBytes > 0L) totalBytes else downloaded
+                                        )
+                                    )
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
 
-                val finalSize = targetFile.length()
-                emit(
-                    DownloadProgress(
-                        progressPercent = 100,
-                        downloadedBytes = finalSize,
-                        totalBytes = finalSize,
-                        completedFilePath = targetFile.absolutePath
+                    currentCoroutineContext().ensureActive()
+
+                    if (!isValidApkZipHeader(partFile)) {
+                        partFile.delete()
+                        error("الملف الذي تم تنزيله غير صالح للتثبيت (رأس PK مفقود)")
+                    }
+
+                    if (targetFile.exists()) targetFile.delete()
+                    if (!partFile.renameTo(targetFile)) {
+                        partFile.copyTo(targetFile, overwrite = true)
+                        partFile.delete()
+                    }
+
+                    val finalSize = targetFile.length()
+                    emit(
+                        DownloadProgress(
+                            progressPercent = 100,
+                            downloadedBytes = finalSize,
+                            totalBytes = finalSize,
+                            completedFilePath = targetFile.absolutePath
+                        )
                     )
-                )
-            } catch (e: Throwable) {
+                    succeeded = true
+                }
+                if (succeeded) break
+            } catch (e: CancellationException) {
                 if (partFile.exists()) partFile.delete()
                 throw e
+            } catch (e: Throwable) {
+                if (partFile.exists()) partFile.delete()
+                lastDownloadError = e
             }
+        }
+
+        if (!succeeded) {
+            throw (lastDownloadError ?: IllegalStateException("تعذر تنزيل التحديث"))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -390,10 +514,14 @@ class AppUpdateService(
     }
 
     companion object {
+        internal const val PAGES_VERSION_JSON_URL = "https://k9rde.github.io/Markets/version.json"
+        internal const val DIRECT_PAGES_APK_URL = "https://k9rde.github.io/Markets/markets.apk"
         private const val LATEST_RELEASE_URL = "https://api.github.com/repos/k9rde/Markets/releases/latest"
         private const val RELEASES_LIST_URL = "https://api.github.com/repos/k9rde/Markets/releases?per_page=3"
         private const val WEB_LATEST_RELEASE_URL = "https://github.com/k9rde/Markets/releases/latest"
-        private const val DIRECT_APK_FALLBACK_URL = "https://github.com/k9rde/Markets/releases/latest/download/Aswaqi-Markets.apk"
+        private const val DIRECT_RELEASE_APK_FALLBACK_URL = "https://github.com/k9rde/Markets/releases/latest/download/markets.apk"
+        private const val PREFERRED_APK_NAME = "markets.apk"
+        private const val LEGACY_APK_NAME = "Aswaqi-Markets.apk"
         private const val USER_AGENT = "AswaqiInventoryApp/1.2 (Android)"
         private const val UPDATES_DIR_NAME = "updates"
         private const val UPDATE_PART_FILE_NAME = "aswaqi_update.apk.part"
@@ -403,25 +531,41 @@ class AppUpdateService(
             get() = normalizeVersionString(BuildConfig.VERSION_NAME)
 
         val currentVersionChangelog: List<String> = listOf(
-            "تثبيت التوقيع الموحد ورفع رقم الإصدار البرمجي لمنع خطأ «التطبيق ليس مثبتاً» نهائياً مع فحص الحزمة قبل التثبيت.",
-            "دعم الأرقام العربية والهندية والفاصلة العشرية تلقائياً في جميع الحقول والأسعار والديون والمصروفات.",
-            "تحسين الجرد الفعلي للسماح بمسح الكمية بحرية، وإصلاح استقرار الماسح الضوئي والتنبيهات التلقائية وقفل التطبيق."
+            "إضافة شريط التحكم المباشر بشفافية الزجاج (Liquid Glass) من الإعدادات بأداء فائق السلاسة 120Hz.",
+            "ترقية نظام التحديث المباشر بمصدرين (GitHub Pages + GitHub Releases) مع كسر التخزين المؤقت وفحص التوقيع.",
+            "إمكانية ربط حساب Google من وضع الضيف ونقل البيانات المحلية إلى السحابة تلقائياً."
         )
+
+        fun appendCacheBuster(url: String, timestampMillis: Long = System.currentTimeMillis()): String {
+            val clean = url.trim()
+            if (clean.isEmpty()) return clean
+            val separator = if (clean.contains("?")) "&" else "?"
+            return "${clean}${separator}t=${timestampMillis}"
+        }
 
         fun normalizeVersionString(raw: String): String {
             return raw.trim().removePrefix("v").removePrefix("V")
         }
 
-        fun isNewerVersion(remoteVersion: String, currentVersion: String = currentAppVersionName): Boolean {
+        fun isNewerVersion(
+            remoteVersion: String,
+            currentVersion: String = currentAppVersionName,
+            remoteVersionCode: Long = 0L,
+            currentVersionCode: Long = BuildConfig.VERSION_CODE.toLong()
+        ): Boolean {
             val remoteParts = parseVersionSegments(remoteVersion)
             val currentParts = parseVersionSegments(currentVersion)
-            if (remoteParts.isEmpty() || currentParts.isEmpty()) return false
-            val maxLen = maxOf(remoteParts.size, currentParts.size)
-            for (i in 0 until maxLen) {
-                val r = remoteParts.getOrElse(i) { 0 }
-                val c = currentParts.getOrElse(i) { 0 }
-                if (r > c) return true
-                if (r < c) return false
+            if (remoteParts.isNotEmpty() && currentParts.isNotEmpty()) {
+                val maxLen = maxOf(remoteParts.size, currentParts.size)
+                for (i in 0 until maxLen) {
+                    val r = remoteParts.getOrElse(i) { 0 }
+                    val c = currentParts.getOrElse(i) { 0 }
+                    if (r > c) return true
+                    if (r < c) return false
+                }
+            }
+            if (remoteVersionCode > 0L && currentVersionCode > 0L) {
+                return remoteVersionCode > currentVersionCode
             }
             return false
         }
@@ -504,7 +648,7 @@ class AppUpdateService(
             if (!apkFile.exists()) return null
             val uri = FileProvider.getUriForFile(
                 context,
-                "${context.packageName}.fileprovider",
+                "${context.packageName}.provider",
                 apkFile
             )
             return Intent(Intent.ACTION_VIEW).apply {
@@ -533,7 +677,7 @@ class AppUpdateService(
         ): ApkInstallStatus {
             if (archivePackageName.isNullOrBlank()) return ApkInstallStatus.INVALID_ARCHIVE
             if (archivePackageName != expectedPackageName) return ApkInstallStatus.PACKAGE_MISMATCH
-            if (archiveVersionCode > 0L && installedVersionCode > 0L && archiveVersionCode < installedVersionCode) {
+            if (archiveVersionCode > 0L && installedVersionCode > 0L && archiveVersionCode <= installedVersionCode) {
                 return ApkInstallStatus.VERSION_DOWNGRADE
             }
             if (!archiveCertSha256.isNullOrBlank() &&

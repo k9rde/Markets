@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
@@ -53,7 +55,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -69,12 +70,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +99,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
@@ -103,7 +108,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.example.R
 import com.example.auth.isCloudSignInConfigured
 import com.example.data.ActiveStoreSession
@@ -144,6 +151,8 @@ fun SettingsScreen(
     onUpdateThresholds: (Int, Int) -> Unit,
     onResetDefaultThresholds: () -> Unit,
     onToggleAutoNotify: (Boolean) -> Unit,
+    onToggleAutoCheckUpdates: (Boolean) -> Unit = {},
+    onUpdateGlassOpacity: (Float) -> Unit = {},
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onEnableAppLock: (String, AppLockScope) -> Unit,
     onChangeAppLockPin: (String) -> Unit,
@@ -159,6 +168,8 @@ fun SettingsScreen(
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onCheckForAppUpdate: () -> Unit = {},
     onOpenWhatsNewDialog: () -> Unit = {},
+    isLinkingGoogleAccount: Boolean = false,
+    onLinkGoogleAccount: (() -> Unit)? = null,
     onShowMessage: (String) -> Unit = {},
     onSignOut: () -> Unit
 ) {
@@ -190,7 +201,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. iOS-Style Store Profile Header Card
@@ -367,6 +378,71 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+
+                    SettingsDivider()
+
+                    // Live Glass Opacity Slider
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Filled.Opacity,
+                                    color = if (isDark) Color(0xFF38BDF8) else accentTeal
+                                )
+                                Column {
+                                    Text(
+                                        text = "شفافية الزجاج السائل",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "تعديل شفافية الألواح والبطاقات مباشرة",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = accentBlue.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = "${(settings.glassOpacity * 100f).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFF38BDF8) else accentBlue,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Slider(
+                            value = settings.glassOpacity,
+                            onValueChange = onUpdateGlassOpacity,
+                            valueRange = SettingsRepository.MIN_GLASS_OPACITY..SettingsRepository.MAX_GLASS_OPACITY,
+                            colors = SliderDefaults.colors(
+                                thumbColor = if (isDark) Color(0xFF38BDF8) else MaterialTheme.colorScheme.primary,
+                                activeTrackColor = if (isDark) Color(0xFF2DD4BF) else MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_glass_opacity_slider")
+                        )
                     }
                 }
             }
@@ -1163,6 +1239,44 @@ fun SettingsScreen(
                         onClick = onOpenWhatsNewDialog,
                         modifier = Modifier.testTag("settings_whats_new_button")
                     )
+
+                    SettingsDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Filled.Refresh,
+                                color = accentBlue
+                            )
+                            Column {
+                                Text(
+                                    text = "التحقق التلقائي من التحديثات",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "فحص وجود إصدارات جديدة عند فتح التطبيق",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.autoCheckUpdates,
+                            onCheckedChange = onToggleAutoCheckUpdates,
+                            modifier = Modifier.testTag("settings_auto_update_switch")
+                        )
+                    }
                 }
             }
         }
@@ -1208,95 +1322,117 @@ fun SettingsScreen(
             }
         }
 
-        // 6. Account Action Group
+        // 6. Account Action & Guest Linking Group
         if (!isGuestMode || cloudConfigured) {
             item(key = "settings_group_account") {
-                SettingsGroupHeader("الحساب")
+                SettingsGroupHeader("الحساب والمزامنة")
                 LiquidGlassPanel(
                     cornerRadius = 22.dp,
-                    tintColor = MaterialTheme.colorScheme.error,
+                    tintColor = if (isGuestMode) accentBlue else MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    SettingsActionRow(
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        iconColor = MaterialTheme.colorScheme.error,
-                        title = if (isGuestMode) "تسجيل الدخول عبر Google" else "تسجيل الخروج",
-                        subtitle = if (isGuestMode) "الانتقال لمزامنة بياناتك على السحابة" else "الخروج من الحساب الحالي ($userName)",
-                        trailingText = "",
-                        onClick = { showSignOutDialog = true },
-                        modifier = Modifier.testTag("settings_sign_out_button")
-                    )
+                    if (isGuestMode) {
+                        SettingsActionRow(
+                            icon = Icons.Filled.CloudUpload,
+                            iconColor = accentBlue,
+                            title = "ربط حساب Google ونقل البيانات",
+                            subtitle = "تفعيل النسخ الاحتياطي السحابي ونقل بياناتك المحلية إلى حسابك",
+                            trailingText = if (isLinkingGoogleAccount) "جاري الربط..." else "ربط الآن",
+                            enabled = !isLinkingGoogleAccount && !isMutating,
+                            onClick = {
+                                if (onLinkGoogleAccount != null) {
+                                    onLinkGoogleAccount()
+                                } else {
+                                    showSignOutDialog = true
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_link_google_button")
+                        )
+                    } else {
+                        SettingsActionRow(
+                            icon = Icons.AutoMirrored.Filled.Logout,
+                            iconColor = MaterialTheme.colorScheme.error,
+                            title = "تسجيل الخروج",
+                            subtitle = "الخروج من الحساب الحالي ($userName)",
+                            trailingText = "",
+                            onClick = { showSignOutDialog = true },
+                            modifier = Modifier.testTag("settings_sign_out_button")
+                        )
+                    }
                 }
             }
         }
 
-        // 6. Developer Contact Card (Instagram + WhatsApp)
+        // 7. Developer Contact Card at Very Bottom (Left WhatsApp + Right Instagram 0nusn)
         item(key = "settings_group_developer_contact") {
             val contactTitleColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
             LiquidGlassPanel(
-                cornerRadius = 22.dp,
+                cornerRadius = 24.dp,
                 tintColor = contactTitleColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
                         text = "للتواصل مع المطور",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = contactTitleColor
+                        color = contactTitleColor,
+                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DeveloperContactGlassTile(
-                            contentDescription = "تواصل عبر إنستغرام k9rde",
-                            glowColors = listOf(
-                                Color(0xFFF59E0B),
-                                Color(0xFFEC4899),
-                                Color(0xFF8B5CF6)
-                            ),
-                            isDark = isDark,
-                            onClick = {
-                                runCatching {
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://www.instagram.com/k9rde")
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(intent)
-                                }
-                            },
-                            modifier = Modifier.testTag("developer_instagram_button")
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            InstagramGlyph(modifier = Modifier.size(28.dp))
-                        }
+                            DeveloperContactGlassTile(
+                                contentDescription = "تواصل عبر واتساب +9647746088000",
+                                glowColors = listOf(
+                                    Color(0xFF22C55E),
+                                    Color(0xFF10B981)
+                                ),
+                                isDark = isDark,
+                                onClick = {
+                                    runCatching {
+                                        val intent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://wa.me/9647746088000")
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                    }
+                                },
+                                modifier = Modifier.testTag("developer_whatsapp_button")
+                            ) {
+                                WhatsAppGlyph(modifier = Modifier.size(30.dp))
+                            }
 
-                        DeveloperContactGlassTile(
-                            contentDescription = "تواصل عبر واتساب +9647746088000",
-                            glowColors = listOf(
-                                Color(0xFF22C55E),
-                                Color(0xFF10B981)
-                            ),
-                            isDark = isDark,
-                            onClick = {
-                                runCatching {
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://wa.me/9647746088000")
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(intent)
-                                }
-                            },
-                            modifier = Modifier.testTag("developer_whatsapp_button")
-                        ) {
-                            WhatsAppGlyph(modifier = Modifier.size(28.dp))
+                            DeveloperContactGlassTile(
+                                contentDescription = "تواصل عبر إنستغرام 0nusn",
+                                glowColors = listOf(
+                                    Color(0xFFF59E0B),
+                                    Color(0xFFEC4899),
+                                    Color(0xFF8B5CF6)
+                                ),
+                                isDark = isDark,
+                                onClick = {
+                                    runCatching {
+                                        val intent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://instagram.com/0nusn")
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                    }
+                                },
+                                modifier = Modifier.testTag("developer_instagram_button")
+                            ) {
+                                InstagramGlyph(modifier = Modifier.size(30.dp))
+                            }
                         }
                     }
                 }

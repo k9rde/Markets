@@ -882,6 +882,18 @@ class InventoryViewModel(
         }
     }
 
+    fun updateAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateAutoCheckUpdates(enabled)
+        }
+    }
+
+    fun updateGlassOpacity(opacity: Float) {
+        viewModelScope.launch {
+            settingsRepository.updateGlassOpacity(opacity)
+        }
+    }
+
     fun updateThemeMode(mode: AppThemeMode) {
         viewModelScope.launch {
             settingsRepository.updateThemeMode(mode)
