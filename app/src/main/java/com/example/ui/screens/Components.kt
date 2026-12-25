@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Chair
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Eco
@@ -75,6 +76,8 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -96,11 +99,14 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,6 +124,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.data.OnlineBarcodeProduct
 import com.example.model.ExpiryAlertLevel
 import com.example.model.ExpiryEvaluator
 import com.example.model.ExpiryStatus
@@ -126,6 +133,9 @@ import com.example.model.ProductCategory
 import com.example.ui.BatchMetaInfo
 import com.example.ui.theme.LocalAlertColors
 import com.example.utils.NumberInputUtils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Calendar
@@ -488,6 +498,9 @@ fun ProductItemCard(
     earlyWarningDays: Long = 14L,
     finalWarningDays: Long = 7L,
     batchMeta: BatchMetaInfo? = null,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null,
     onAddBatch: (() -> Unit)? = null,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -504,13 +517,24 @@ fun ProductItemCard(
     val (accentColor, _) = alertPaletteFor(expiryStatus.level)
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val tint = if (expiryStatus.level == ExpiryAlertLevel.SAFE) null else accentColor
+    val tint = when {
+        selected -> MaterialTheme.colorScheme.primary
+        expiryStatus.level == ExpiryAlertLevel.SAFE -> null
+        else -> accentColor
+    }
 
     LiquidGlassPanel(
         cornerRadius = 16.dp,
         tintColor = tint,
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (selectionMode && onToggleSelect != null) {
+                    Modifier.clickable(onClick = onToggleSelect)
+                } else {
+                    Modifier
+                }
+            )
             .testTag("product_card_${item.id}")
     ) {
         Column(
@@ -528,6 +552,18 @@ fun ProductItemCard(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (selectionMode) {
+                        Checkbox(
+                            checked = selected,
+                            onCheckedChange = { onToggleSelect?.invoke() },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("select_item_checkbox_${item.id}")
+                        )
+                    }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -835,6 +871,7 @@ fun AddEditProductSheet(
     initialName: String = "",
     defaultCategory: ProductCategory? = null,
     onLookupBarcodeTemplate: (String) -> InventoryItem? = { null },
+    onLookupBarcodeOnline: (suspend (String) -> Result<OnlineBarcodeProduct?>)? = null,
     currencySymbol: String = "د.ع",
     earlyWarningDays: Long = 14L,
     finalWarningDays: Long = 7L,
@@ -845,6 +882,7 @@ fun AddEditProductSheet(
     BackHandler(enabled = true) { onDismiss() }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
     val autoMatchedTemplate = remember(initialScannedBarcode, existingItem, templateItemForNewBatch) {
         if (existingItem == null && templateItemForNewBatch == null && initialScannedBarcode.isNotBlank()) {
             onLookupBarcodeTemplate(initialScannedBarcode)
@@ -883,6 +921,84 @@ fun AddEditProductSheet(
             }
         )
     }
+    var isLookingUpBarcode by remember { mutableStateOf(false) }
+    var lookupBannerKind by remember { mutableStateOf(0) } // 0 = info/local, 1 = online success, 2 = error
+    var lookupJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { lookupJob?.cancel() }
+    }
+
+    fun applyLocalTemplate(matched: InventoryItem, scannedBanner: String) {
+        if (name.isBlank()) name = matched.name
+        selectedCategory = matched.categoryEnum()
+        unit = matched.unit
+        minStockText = matched.minStock.toString()
+        if (costPriceText.isBlank() && matched.costPrice > 0.0) {
+            costPriceText = formatNumber(matched.costPrice).replace(",", "")
+        }
+        if (sellingPriceText.isBlank() && matched.sellingPrice > 0.0) {
+            sellingPriceText = formatNumber(matched.sellingPrice).replace(",", "")
+        }
+        if (supplierName.isBlank()) supplierName = matched.supplierName
+        lookupBannerKind = 0
+        templateBannerText = scannedBanner
+    }
+
+    fun triggerOnlineLookup(rawCode: String, forceOverwriteBasics: Boolean = false) {
+        val clean = rawCode.trim()
+        if (clean.length < 4 || existingItem != null || onLookupBarcodeOnline == null) return
+        lookupJob?.cancel()
+        lookupJob = coroutineScope.launch {
+            isLookingUpBarcode = true
+            lookupBannerKind = 0
+            templateBannerText = "جاري البحث عن معلومات الباركود ($clean) تلقائياً..."
+            try {
+                val res = onLookupBarcodeOnline(clean)
+                res.onSuccess { found ->
+                    if (found != null) {
+                        if (forceOverwriteBasics || name.isBlank()) {
+                            name = found.name
+                        }
+                        if (forceOverwriteBasics || seed == null) {
+                            selectedCategory = found.category
+                            unit = found.unit
+                        }
+                        if (found.brandOrSupplier.isNotBlank() && (forceOverwriteBasics || supplierName.isBlank())) {
+                            supplierName = found.brandOrSupplier
+                        }
+                        if (found.notes.isNotBlank() && (forceOverwriteBasics || notes.isBlank())) {
+                            notes = found.notes
+                        }
+                        validationError = null
+                        lookupBannerKind = 1
+                        templateBannerText = "تم جلب بيانات «${found.name}» من ${found.sourceLabel} — راجع الكمية والسعر وتاريخ الصلاحية ثم اضغط حفظ."
+                    } else {
+                        lookupBannerKind = 0
+                        templateBannerText = "لم يُعثر على هذا الباركود في القواعد العالمية — أدخل معلومات المنتج يدوياً وسيحفظها التطبيق تلقائياً للمرات القادمة."
+                    }
+                }.onFailure {
+                    lookupBannerKind = 2
+                    templateBannerText = "تعذر جلب البيانات عبر الإنترنت حالياً — تحقق من الاتصال أو أدخل البيانات يدوياً."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                isLookingUpBarcode = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialScannedBarcode, existingItem, templateItemForNewBatch, autoMatchedTemplate) {
+        if (existingItem == null &&
+            templateItemForNewBatch == null &&
+            autoMatchedTemplate == null &&
+            initialScannedBarcode.trim().length >= 4 &&
+            onLookupBarcodeOnline != null
+        ) {
+            triggerOnlineLookup(initialScannedBarcode, forceOverwriteBasics = false)
+        }
+    }
 
     var showProdDatePicker by remember { mutableStateOf(false) }
     var showExpDatePicker by remember { mutableStateOf(false) }
@@ -920,18 +1036,43 @@ fun AddEditProductSheet(
                 )
             }
 
-            if (templateBannerText != null) {
+            if (templateBannerText != null || isLookingUpBarcode) {
+                val bannerBg = when {
+                    lookupBannerKind == 1 -> LocalAlertColors.current.safeContainer
+                    lookupBannerKind == 2 -> MaterialTheme.colorScheme.errorContainer
+                    else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                }
+                val bannerFg = when {
+                    lookupBannerKind == 1 -> LocalAlertColors.current.safeContent
+                    lookupBannerKind == 2 -> MaterialTheme.colorScheme.onErrorContainer
+                    else -> MaterialTheme.colorScheme.onPrimaryContainer
+                }
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    color = bannerBg,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("barcode_lookup_status_banner")
                 ) {
-                    Text(
-                        text = templateBannerText ?: "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isLookingUpBarcode) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = bannerFg
+                            )
+                        }
+                        Text(
+                            text = templateBannerText ?: "جاري البحث عن بيانات المنتج...",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = bannerFg,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -968,6 +1109,7 @@ fun AddEditProductSheet(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(30.dp)
                                 .testTag("product_scan_barcode_button")
                         ) {
@@ -990,6 +1132,61 @@ fun AddEditProductSheet(
                     placeholder = "اختياري",
                     modifier = Modifier.weight(0.75f)
                 )
+            }
+
+            if (existingItem == null && onLookupBarcodeOnline != null && barcode.trim().length >= 4) {
+                Surface(
+                    onClick = {
+                        val localMatch = onLookupBarcodeTemplate(barcode.trim())
+                        if (localMatch != null) {
+                            applyLocalTemplate(
+                                localMatch,
+                                "تم إيجاد «${localMatch.name}» مسبقاً في مخزونك — تم تعبئة كافة بياناته."
+                            )
+                        } else {
+                            triggerOnlineLookup(barcode, forceOverwriteBasics = true)
+                        }
+                    },
+                    enabled = !isLookingUpBarcode,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("lookup_barcode_online_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        if (isLookingUpBarcode) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.CloudDownload,
+                                contentDescription = "جلب معلومات المنتج من الإنترنت",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isLookingUpBarcode) {
+                                "جاري جلب معلومات المنتج..."
+                            } else {
+                                "جلب معلومات المنتج تلقائياً بالباركود"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
 
             Text(
@@ -1416,25 +1613,19 @@ fun AddEditProductSheet(
     if (showBarcodeScanner) {
         BarcodeScannerDialog(
             title = "مسح باركود المنتج",
-            subtitle = "سيتم تعبئة حقل الباركود والبحث عن بيانات المنتج تلقائياً",
+            subtitle = "سيتم جلب اسم المنتج والقسم والمعلومات تلقائياً من مخزونك أو الإنترنت",
             onBarcodeDetected = { scannedCode ->
                 barcode = scannedCode
                 showBarcodeScanner = false
                 if (existingItem == null) {
                     val matched = onLookupBarcodeTemplate(scannedCode)
                     if (matched != null) {
-                        if (name.isBlank()) name = matched.name
-                        selectedCategory = matched.categoryEnum()
-                        unit = matched.unit
-                        minStockText = matched.minStock.toString()
-                        if (costPriceText.isBlank() && matched.costPrice > 0.0) {
-                            costPriceText = formatNumber(matched.costPrice).replace(",", "")
-                        }
-                        if (sellingPriceText.isBlank() && matched.sellingPrice > 0.0) {
-                            sellingPriceText = formatNumber(matched.sellingPrice).replace(",", "")
-                        }
-                        if (supplierName.isBlank()) supplierName = matched.supplierName
-                        templateBannerText = "تم إيجاد «${matched.name}» مسبقاً — ستتم إضافة دفعة جديدة بنفس الباركود."
+                        applyLocalTemplate(
+                            matched,
+                            "تم إيجاد «${matched.name}» مسبقاً — ستتم إضافة دفعة جديدة بنفس الباركود."
+                        )
+                    } else {
+                        triggerOnlineLookup(scannedCode, forceOverwriteBasics = false)
                     }
                 }
             },

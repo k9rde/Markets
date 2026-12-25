@@ -4,6 +4,7 @@ import com.example.model.AuditLog
 import com.example.model.DebtRecord
 import com.example.model.ExpenseRecord
 import com.example.model.InventoryItem
+import com.example.model.ProductCategory
 import com.example.model.StockActionType
 import kotlinx.coroutines.flow.Flow
 
@@ -49,6 +50,11 @@ interface InventoryDataSource {
         sessionNote: String
     ): Result<Int>
     suspend fun deleteItem(item: InventoryItem): Result<Unit>
+    suspend fun bulkMoveItemsToCategory(
+        items: List<InventoryItem>,
+        targetCategory: ProductCategory
+    ): Result<Int>
+    suspend fun bulkDeleteItems(items: List<InventoryItem>): Result<Int>
 
     suspend fun addDebt(debt: DebtRecord): Result<Unit>
     suspend fun updateDebt(existing: DebtRecord, updated: DebtRecord): Result<Unit>

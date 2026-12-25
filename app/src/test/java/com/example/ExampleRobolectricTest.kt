@@ -16,6 +16,7 @@ import com.example.auth.isFirebaseAvailable
 import com.example.auth.safeFirebaseAuth
 import com.example.data.ApkInstallStatus
 import com.example.data.AppUpdateService
+import com.example.data.BarcodeProductLookupService
 import com.example.data.IraqiFxService
 import com.example.data.SettingsRepository
 import com.example.data.local.GUEST_USER_ID
@@ -27,6 +28,7 @@ import com.example.model.StockActionType
 import com.example.ui.MainAppScaffold
 import com.example.ui.theme.MarketInventoryTheme
 import com.example.utils.NumberInputUtils
+import com.example.utils.PartnerInviteQrUtils
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -217,6 +219,75 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `PartnerInviteQrUtils encodes parses and generates valid QR bitmap`() {
+        val payload = PartnerInviteQrUtils.encodeInvitePayload("asw-a7k2m9xp", "٤٨٢٩")
+        assertEquals("ASWAQI_INVITE|ASW-A7K2M9XP|4829", payload)
+
+        assertEquals(
+            "ASW-A7K2M9XP" to "4829",
+            PartnerInviteQrUtils.parseInvitePayload(payload)
+        )
+        assertEquals(
+            "ASW-A7K2M9XP" to "4829",
+            PartnerInviteQrUtils.parseInvitePayload("aswaqi://invite?code=asw-a7k2m9xp&pin=٤٨٢٩")
+        )
+        assertEquals(
+            "ASW-A7K2M9XP" to "4829",
+            PartnerInviteQrUtils.parseInvitePayload("كود دعوة متجر أسواقي\nالكود: \u200FASW–A7K2M9XP\nرمز الأمان PIN: ٤٨٢٩")
+        )
+        assertNull(PartnerInviteQrUtils.parseInvitePayload("6281001234567"))
+
+        val bitmap = PartnerInviteQrUtils.generateQrBitmap(payload, sizePx = 256)
+        assertNotNull(bitmap)
+        assertEquals(256, bitmap!!.width)
+        assertEquals(256, bitmap.height)
+    }
+
+    @Test
+    fun `BarcodeProductLookupService parses Arabic product details maps categories and handles missing items`() {
+        val service = BarcodeProductLookupService()
+
+        assertEquals("5449000000996", BarcodeProductLookupService.normalizeBarcode(" ٥٤٤٩٠٠٠٠٠٠٩٩٦ "))
+
+        val sodaJson = """
+            {
+              "code": "5449000000996",
+              "status": 1,
+              "product": {
+                "product_name": "Coca-Cola Original",
+                "product_name_ar": "كوكا كولا أصلية",
+                "brands": "Coca-Cola, The Coca-Cola Company",
+                "quantity": "330 ml",
+                "packaging": "Can",
+                "categories_tags": ["en:beverages", "en:carbonated-drinks", "en:sodas"],
+                "categories": "Beverages, Carbonated drinks"
+              }
+            }
+        """.trimIndent()
+        val soda = service.parseOpenFactsProductJson(sodaJson, "5449000000996", "Open Food Facts")
+        assertNotNull(soda)
+        soda!!
+        assertEquals("كوكا كولا أصلية (330 ml)", soda.name)
+        assertEquals(ProductCategory.SOFT_DRINKS, soda.category)
+        assertEquals("علبة", soda.unit)
+        assertEquals("Coca-Cola", soda.brandOrSupplier)
+        assertTrue(soda.notes.contains("330 ml"))
+        assertTrue(soda.notes.contains("Open Food Facts"))
+
+        val missingJson = """{"code": "00000000", "status": 0}"""
+        assertNull(service.parseOpenFactsProductJson(missingJson, "00000000", "Open Food Facts"))
+
+        assertEquals(
+            ProductCategory.CLEANING,
+            service.inferCategory("en:laundry-detergents soap", "Open Products Facts")
+        )
+        assertEquals(
+            ProductCategory.DAIRY,
+            service.inferCategory("حليب طازج كامل الدسم", "Open Food Facts")
+        )
+    }
+
+    @Test
     fun `app update archive compatibility detects signature mismatch and version downgrade`() {
         val pkg = "com.aistudio.marketinventory.kqxmrw"
         assertEquals(
@@ -306,6 +377,72 @@ class ExampleRobolectricTest {
         assertTrue(logs.isNotEmpty())
         assertEquals(25L, logs.first().previousQty)
         assertEquals(-5L, logs.first().difference)
+    }
+
+    @Test
+    fun `local repository bulk move and bulk delete update items and record audit logs`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = GuestInventoryDatabase.getInstance(context)
+        val repo = LocalInventoryRepository(db)
+
+        val itemDairy = InventoryItem(
+            name = "جبن اختبار جماعي",
+            barcode = "628100177771",
+            category = ProductCategory.DAIRY.name,
+            unit = "علبة",
+            quantity = 8L,
+            minStock = 2L,
+            costPrice = 1000.0,
+            sellingPrice = 1500.0,
+            productionDateMillis = 1_700_000_000_000L,
+            expirationDateMillis = 1_800_000_000_000L
+        )
+        val itemBeverage = InventoryItem(
+            name = "عصير اختبار جماعي",
+            barcode = "628100177772",
+            category = ProductCategory.BEVERAGES.name,
+            unit = "قطعة",
+            quantity = 12L,
+            minStock = 3L,
+            costPrice = 500.0,
+            sellingPrice = 750.0,
+            productionDateMillis = 1_700_000_000_000L,
+            expirationDateMillis = 1_800_000_000_000L
+        )
+        assertTrue(repo.addItem(itemDairy).isSuccess)
+        assertTrue(repo.addItem(itemBeverage).isSuccess)
+
+        val savedItems = repo.observeInventoryItems(GUEST_USER_ID).first()
+            .filter { it.barcode in setOf("628100177771", "628100177772") }
+        assertEquals(2, savedItems.size)
+
+        // Move both to BEVERAGES: only the DAIRY item should be moved (count == 1).
+        val moveRes = repo.bulkMoveItemsToCategory(savedItems, ProductCategory.BEVERAGES)
+        assertTrue(moveRes.isSuccess)
+        assertEquals(1, moveRes.getOrNull())
+
+        val afterMove = repo.observeInventoryItems(GUEST_USER_ID).first()
+            .filter { it.barcode in setOf("628100177771", "628100177772") }
+        assertTrue(afterMove.all { it.category == ProductCategory.BEVERAGES.name })
+
+        val dairyId = savedItems.first { it.barcode == "628100177771" }.id
+        val beverageId = savedItems.first { it.barcode == "628100177772" }.id
+        val logsAfterMove = repo.observeAuditLogs(GUEST_USER_ID).first()
+        assertTrue(logsAfterMove.any { it.itemId == dairyId && it.actionType == StockActionType.UPDATE.name })
+        assertFalse(logsAfterMove.any { it.itemId == beverageId && it.actionType == StockActionType.UPDATE.name })
+
+        // Delete both selected items
+        val deleteRes = repo.bulkDeleteItems(afterMove)
+        assertTrue(deleteRes.isSuccess)
+        assertEquals(2, deleteRes.getOrNull())
+
+        val afterDelete = repo.observeInventoryItems(GUEST_USER_ID).first()
+            .filter { it.barcode in setOf("628100177771", "628100177772") }
+        assertTrue(afterDelete.isEmpty())
+
+        val logsAfterDelete = repo.observeAuditLogs(GUEST_USER_ID).first()
+        assertTrue(logsAfterDelete.any { it.itemId == dairyId && it.actionType == StockActionType.DELETE.name })
+        assertTrue(logsAfterDelete.any { it.itemId == beverageId && it.actionType == StockActionType.DELETE.name })
     }
 
     @Test

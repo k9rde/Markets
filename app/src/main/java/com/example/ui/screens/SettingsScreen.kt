@@ -49,6 +49,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -91,9 +93,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -124,6 +128,7 @@ import com.example.model.DebtRecord
 import com.example.model.ExpenseRecord
 import com.example.model.InventoryItem
 import com.example.utils.NumberInputUtils
+import com.example.utils.PartnerInviteQrUtils
 import com.example.utils.ReportExporter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1291,7 +1296,7 @@ fun SettingsScreen(
                 partnerCount > 0 ->
                     "متصل الآن بـ $partnerCount شريك — مزامنة سحابية فورية"
                 else ->
-                    "إنشاء كود دعوة (محرر أو مشاهد) + رمز PIN أو الانضمام لمتجر"
+                    "إنشاء كود دعوة + PIN أو الانضمام لمتجر"
             }
             val partnerTrailing = when {
                 activeStoreSession.isSharedPartner -> if (activeStoreSession.canEdit) "محرر" else "مشاهد"
@@ -1635,6 +1640,9 @@ fun PartnerManagementDialog(
     var joinCode by remember { mutableStateOf("") }
     var joinPin by remember { mutableStateOf("") }
     var joinPartnerName by remember { mutableStateOf(if (userName == "ضيف الأسواق") "" else userName) }
+    var showInviteQrScanner by remember { mutableStateOf(false) }
+    var scannedFromQr by remember { mutableStateOf(false) }
+    var joinMethod by remember { mutableStateOf(0) } // 0: Scan QR, 1: Manual code
 
     val clipboardManager = LocalClipboardManager.current
     val otherPartners = remember(activeStoreSession.memberRoles, activeStoreSession.memberNames, currentUserId) {
@@ -1839,7 +1847,11 @@ fun PartnerManagementDialog(
 
                     OutlinedTextField(
                         value = invitePin,
-                        onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) invitePin = it },
+                        onValueChange = { raw ->
+                            NumberInputUtils.filterIntegerInput(raw, maxLength = 4)?.let {
+                                invitePin = it
+                            }
+                        },
                         label = { Text("رمز أمان المالك PIN (4 أرقام) *") },
                         placeholder = { Text("مثال: 4829") },
                         singleLine = true,
@@ -1873,18 +1885,52 @@ fun PartnerManagementDialog(
                     }
 
                     generatedInviteResult?.let { (code, pin) ->
+                        val qrPayload = remember(code, pin) {
+                            PartnerInviteQrUtils.encodeInvitePayload(code, pin)
+                        }
+                        val qrBitmap = remember(qrPayload) {
+                            PartnerInviteQrUtils.generateQrBitmap(qrPayload, sizePx = 560)
+                        }
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("تم توليد الدعوة بنجاح!", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "تم توليد الدعوة بنجاح!",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (qrBitmap != null) {
+                                    Surface(
+                                        color = Color.White,
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                                        modifier = Modifier.testTag("partner_invite_qr_image")
+                                    ) {
+                                        Image(
+                                            bitmap = qrBitmap.asImageBitmap(),
+                                            contentDescription = "باركود دعوة الشريك $code",
+                                            filterQuality = FilterQuality.None,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .size(192.dp)
+                                                .padding(10.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "امسح هذا الباركود من جهاز الشريك للانضمام فوراً أو أرسل له الكود يدوياً",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text("كود الدعوة: $code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                                 Text("رمز الأمان PIN: $pin", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 Button(
@@ -1901,33 +1947,165 @@ fun PartnerManagementDialog(
                     }
                 } else {
                     Text(
-                        text = "يجب إدخال كود الدعوة ورمز الأمان (4 أرقام) معاً بشكل صحيح دون أي خطأ للانضمام لمتجر صاحب الأسواق.",
+                        text = "اختر طريقة الانضمام للمتجر: امسح باركود الدعوة من جهاز المالك أو اكتب الكود ورمز الأمان يدوياً.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    OutlinedTextField(
-                        value = joinCode,
-                        onValueChange = { joinCode = it.trim().uppercase() },
-                        label = { Text("كود الدعوة *") },
-                        placeholder = { Text("مثال: ASW-A7K2M9XP") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("partner_join_code_input")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = joinMethod == 0,
+                            onClick = { joinMethod = 0 },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.QrCodeScanner,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text("مسح باركود", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("partner_join_mode_qr")
+                        )
+                        FilterChip(
+                            selected = joinMethod == 1,
+                            onClick = { joinMethod = 1 },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text("كتابة يدوياً", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("partner_join_mode_manual")
+                        )
+                    }
 
-                    OutlinedTextField(
-                        value = joinPin,
-                        onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) joinPin = it },
-                        label = { Text("رمز أمان المالك PIN (4 أرقام) *") },
-                        placeholder = { Text("مثال: 4829") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("partner_join_pin_input")
-                    )
+                    if (joinMethod == 0) {
+                        OutlinedButton(
+                            onClick = { showInviteQrScanner = true },
+                            enabled = !isGuestMode && !isMutating,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("partner_scan_qr_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.QrCodeScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (scannedFromQr && joinCode.isNotBlank()) {
+                                    "إعادة مسح باركود الدعوة"
+                                } else {
+                                    "فتح الكاميرا لمسح باركود الدعوة"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (scannedFromQr && joinCode.isNotBlank() && joinPin.length == 4) {
+                            Surface(
+                                color = Color(0xFF10B981).copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("partner_qr_scanned_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF10B981),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "تمت قراءة الباركود بنجاح",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF10B981)
+                                        )
+                                        Text(
+                                            text = "الكود: $joinCode • رمز PIN: $joinPin",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.QrCode2,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Text(
+                                        text = "اطلب من المالك فتح قسم الشركاء وإظهار الباركود ثم امسحه بالكاميرا.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = joinCode,
+                            onValueChange = { raw ->
+                                scannedFromQr = false
+                                joinCode = PartnerInviteQrUtils.normalizeCode(raw)
+                            },
+                            label = { Text("كود الدعوة *") },
+                            placeholder = { Text("مثال: ASW-A7K2M9XP") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("partner_join_code_input")
+                        )
+
+                        OutlinedTextField(
+                            value = joinPin,
+                            onValueChange = { raw ->
+                                NumberInputUtils.filterIntegerInput(raw, maxLength = 4)?.let {
+                                    scannedFromQr = false
+                                    joinPin = it
+                                }
+                            },
+                            label = { Text("رمز أمان المالك PIN (4 أرقام) *") },
+                            placeholder = { Text("مثال: 4829") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("partner_join_pin_input")
+                        )
+                    }
 
                     OutlinedTextField(
                         value = joinPartnerName,
@@ -1942,7 +2120,13 @@ fun PartnerManagementDialog(
                     Button(
                         onClick = {
                             if (joinCode.isBlank() || joinPin.length != 4 || joinPartnerName.isBlank()) {
-                                onShowMessage("الرجاء إدخال كود الدعوة، رمز الأمان المكون من 4 أرقام، واسمك بشكل صحيح")
+                                onShowMessage(
+                                    if (joinMethod == 0 && joinCode.isBlank()) {
+                                        "الرجاء مسح باركود الدعوة أولاً أو التبديل لخيار كتابة الكود يدوياً"
+                                    } else {
+                                        "الرجاء إدخال كود الدعوة، رمز الأمان المكون من 4 أرقام، واسمك بشكل صحيح"
+                                    }
+                                )
                                 return@Button
                             }
                             onJoinStoreWithInvite(joinCode, joinPin, joinPartnerName) {
@@ -1970,6 +2154,27 @@ fun PartnerManagementDialog(
             }
         }
     )
+
+    if (showInviteQrScanner) {
+        BarcodeScannerDialog(
+            title = "مسح باركود دعوة الشريك",
+            subtitle = "وجّه الكاميرا نحو باركود الدعوة الظاهر في جهاز المالك",
+            onBarcodeDetected = { raw ->
+                showInviteQrScanner = false
+                val parsed = PartnerInviteQrUtils.parseInvitePayload(raw)
+                if (parsed != null) {
+                    joinCode = parsed.first
+                    joinPin = parsed.second
+                    scannedFromQr = true
+                    joinMethod = 0
+                    onShowMessage("تمت قراءة باركود الدعوة بنجاح ✓")
+                } else {
+                    onShowMessage("الباركود الممسوح ليس كود دعوة متجر صالح")
+                }
+            },
+            onDismiss = { showInviteQrScanner = false }
+        )
+    }
 }
 
 @Composable

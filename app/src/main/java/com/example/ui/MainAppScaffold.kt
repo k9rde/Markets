@@ -923,7 +923,10 @@ fun MainAppScaffold(
                                     onDeleteProduct = viewModel::deleteProduct,
                                     onQuickAdjust = { item, newQty, action ->
                                         viewModel.adjustStockQuantity(item, newQty, action)
-                                    }
+                                    },
+                                    canEdit = activeStoreSession.canEdit,
+                                    onBulkMoveProducts = viewModel::moveProductsToCategory,
+                                    onBulkDeleteProducts = viewModel::deleteProducts
                                 )
 
                                 MainTab.STOCKTAKE -> StocktakeScreen(
@@ -1110,6 +1113,7 @@ fun MainAppScaffold(
             initialName = initialProductName,
             defaultCategory = initialProductCategory,
             onLookupBarcodeTemplate = viewModel::findTemplateByBarcode,
+            onLookupBarcodeOnline = viewModel::lookupBarcodeOnline,
             currencySymbol = settings.currencySymbol,
             earlyWarningDays = settings.earlyWarningDays.toLong(),
             finalWarningDays = settings.finalWarningDays.toLong(),

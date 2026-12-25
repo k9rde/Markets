@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,11 +26,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Layers
@@ -36,6 +44,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,13 +106,36 @@ fun InventoryScreen(
     onAddBatch: (InventoryItem) -> Unit,
     onEditProduct: (InventoryItem) -> Unit,
     onDeleteProduct: (InventoryItem) -> Unit,
-    onQuickAdjust: (InventoryItem, Long, StockActionType) -> Unit
+    onQuickAdjust: (InventoryItem, Long, StockActionType) -> Unit,
+    canEdit: Boolean = true,
+    onBulkMoveProducts: (List<InventoryItem>, ProductCategory, () -> Unit) -> Unit = { _, _, _ -> },
+    onBulkDeleteProducts: (List<InventoryItem>, () -> Unit) -> Unit = { _, _ -> }
 ) {
     val filteredValue = remember(filteredItems) {
         filteredItems.sumOf { it.totalSellingValue() }
     }
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var showFiltersPanel by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var showMoveCategoryDialog by remember { mutableStateOf(false) }
+    var showBulkDeleteDialog by remember { mutableStateOf(false) }
+
+    val selectedItems = remember(filteredItems, selectedIds) {
+        filteredItems.filter { it.id in selectedIds }
+    }
+    val allVisibleSelected = remember(filteredItems, selectedItems) {
+        filteredItems.isNotEmpty() && selectedItems.size == filteredItems.size
+    }
+
+    val exitSelectionMode = {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    BackHandler(enabled = selectionMode) {
+        exitSelectionMode()
+    }
 
     val activeFilterCount = remember(selectedFilter, selectedCategory, sortOrder) {
         var count = 0
@@ -216,6 +249,21 @@ fun InventoryScreen(
                     leadingIcon = Icons.Filled.Layers,
                     modifier = Modifier.testTag("toggle_grouped_view")
                 )
+                if (canEdit && filteredItems.isNotEmpty()) {
+                    LiquidGlassChip(
+                        selected = selectionMode,
+                        onClick = {
+                            if (selectionMode) {
+                                exitSelectionMode()
+                            } else {
+                                selectionMode = true
+                            }
+                        },
+                        label = if (selectionMode) "إنهاء التحديد" else "تحديد",
+                        leadingIcon = Icons.Filled.Checklist,
+                        modifier = Modifier.testTag("toggle_inventory_selection_mode")
+                    )
+                }
                 if (selectedCategory != null) {
                     LiquidGlassChip(
                         selected = true,
@@ -229,6 +277,130 @@ fun InventoryScreen(
                         onClick = { onFilterChange(InventoryFilter.ALL) },
                         label = "${selectedFilter.arabicLabel} ✕"
                     )
+                }
+            }
+
+            // Bulk Selection Action Bar (Select All / Move Category / Delete)
+            AnimatedVisibility(visible = selectionMode && canEdit && filteredItems.isNotEmpty()) {
+                LiquidGlassPanel(
+                    cornerRadius = 16.dp,
+                    tintColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("inventory_selection_action_bar")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "المحدد: ${selectedItems.size} من ${filteredItems.size}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        selectedIds = if (allVisibleSelected) {
+                                            emptySet()
+                                        } else {
+                                            filteredItems.mapTo(mutableSetOf()) { it.id }
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.testTag("inventory_select_all_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (allVisibleSelected) Icons.Filled.Clear else Icons.Filled.DoneAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (allVisibleSelected) "إلغاء الكل" else "تحديد الكل",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                IconButton(
+                                    onClick = exitSelectionMode,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("inventory_exit_selection_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "إغلاق وضع التحديد",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showMoveCategoryDialog = true },
+                                enabled = selectedItems.isNotEmpty(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("inventory_bulk_move_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "نقل لقسم (${selectedItems.size})",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Button(
+                                onClick = { showBulkDeleteDialog = true },
+                                enabled = selectedItems.isNotEmpty(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("inventory_bulk_delete_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "حذف (${selectedItems.size})",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -457,10 +629,31 @@ fun InventoryScreen(
 
                         if (groupedView) {
                             items(groupedItems, key = { "group_${it.groupKey}" }) { group ->
+                                val groupBatchIds = remember(group.batches) {
+                                    group.batches.mapTo(mutableSetOf()) { it.id }
+                                }
+                                val isGroupSelected = groupBatchIds.isNotEmpty() && groupBatchIds.all { it in selectedIds }
                                 GroupedProductBatchCard(
                                     group = group,
                                     earlyWarningDays = earlyWarningDays,
                                     finalWarningDays = finalWarningDays,
+                                    selectionMode = selectionMode && canEdit,
+                                    selected = isGroupSelected,
+                                    selectedIds = selectedIds,
+                                    onToggleGroupSelect = {
+                                        selectedIds = if (isGroupSelected) {
+                                            selectedIds - groupBatchIds
+                                        } else {
+                                            selectedIds + groupBatchIds
+                                        }
+                                    },
+                                    onToggleBatchSelect = { batchId ->
+                                        selectedIds = if (batchId in selectedIds) {
+                                            selectedIds - batchId
+                                        } else {
+                                            selectedIds + batchId
+                                        }
+                                    },
                                     onAddBatch = { onAddBatch(group.batches.first()) },
                                     onEditBatch = onEditProduct,
                                     onDeleteBatch = onDeleteProduct,
@@ -469,12 +662,22 @@ fun InventoryScreen(
                             }
                         } else {
                             items(filteredItems, key = { it.id }) { item ->
+                                val isSelected = item.id in selectedIds
                                 ProductItemCard(
                                     item = item,
                                     currencySymbol = currencySymbol,
                                     earlyWarningDays = earlyWarningDays,
                                     finalWarningDays = finalWarningDays,
                                     batchMeta = batchMetaMap[item.id],
+                                    selectionMode = selectionMode && canEdit,
+                                    selected = isSelected,
+                                    onToggleSelect = {
+                                        selectedIds = if (isSelected) {
+                                            selectedIds - item.id
+                                        } else {
+                                            selectedIds + item.id
+                                        }
+                                    },
                                     onAddBatch = { onAddBatch(item) },
                                     onEdit = { onEditProduct(item) },
                                     onDelete = { onDeleteProduct(item) },
@@ -504,6 +707,107 @@ fun InventoryScreen(
             onDismiss = { showBarcodeScanner = false }
         )
     }
+
+    if (showMoveCategoryDialog && selectedItems.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showMoveCategoryDialog = false },
+            title = {
+                Text(
+                    text = "نقل ${selectedItems.size} صنف/دفعة إلى قسم",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "اختر القسم الجديد لنقل العناصر المحددة إليه فوراً:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    ProductCategory.entries.forEach { category ->
+                        Surface(
+                            onClick = {
+                                showMoveCategoryDialog = false
+                                onBulkMoveProducts(selectedItems, category) {
+                                    exitSelectionMode()
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("bulk_move_category_${category.name}")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = categoryIcon(category),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = category.arabicLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showMoveCategoryDialog = false }) {
+                    Text("إلغاء")
+                }
+            }
+        )
+    }
+
+    if (showBulkDeleteDialog && selectedItems.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteDialog = false },
+            title = { Text("تأكيد الحذف الجماعي") },
+            text = {
+                Text("هل أنت متأكد من حذف ${selectedItems.size} صنف/دفعة محددة نهائياً من المخزون؟ لا يمكن التراجع عن هذا الإجراء.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBulkDeleteDialog = false
+                        onBulkDeleteProducts(selectedItems) {
+                            exitSelectionMode()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_bulk_delete_button")
+                ) {
+                    Text("حذف النهائي (${selectedItems.size})")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteDialog = false }) {
+                    Text("إلغاء")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -511,6 +815,11 @@ private fun GroupedProductBatchCard(
     group: ProductBatchGroup,
     earlyWarningDays: Long,
     finalWarningDays: Long,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleGroupSelect: () -> Unit = {},
+    onToggleBatchSelect: (String) -> Unit = {},
     onAddBatch: () -> Unit,
     onEditBatch: (InventoryItem) -> Unit,
     onDeleteBatch: (InventoryItem) -> Unit,
@@ -529,8 +838,13 @@ private fun GroupedProductBatchCard(
 
     LiquidGlassPanel(
         cornerRadius = 15.dp,
-        tintColor = accentColor,
-        modifier = modifier.fillMaxWidth()
+        tintColor = if (selected) MaterialTheme.colorScheme.primary else accentColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (selectionMode) Modifier.clickable(onClick = onToggleGroupSelect)
+                else Modifier
+            )
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
@@ -546,6 +860,18 @@ private fun GroupedProductBatchCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (selectionMode) {
+                        Checkbox(
+                            checked = selected,
+                            onCheckedChange = { onToggleGroupSelect() },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("select_group_checkbox_${group.groupKey}")
+                        )
+                    }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -649,15 +975,25 @@ private fun GroupedProductBatchCard(
                 )
                 val (batchAccent, _) = alertPaletteFor(status.level)
                 val isFirstActive = idx == 0 && batch.quantity > 0L
+                val isBatchSelected = batch.id in selectedIds
                 Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                    color = if (isBatchSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(
                         1.dp,
-                        if (isFirstActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        when {
+                            isBatchSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                            isFirstActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        }
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (selectionMode) Modifier.clickable { onToggleBatchSelect(batch.id) }
+                            else Modifier
+                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -666,6 +1002,18 @@ private fun GroupedProductBatchCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (selectionMode) {
+                            Checkbox(
+                                checked = isBatchSelected,
+                                onCheckedChange = { onToggleBatchSelect(batch.id) },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("select_batch_checkbox_${batch.id}")
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),

@@ -11,8 +11,10 @@ import com.example.data.AppThemeMode
 import com.example.data.AppUpdateController
 import com.example.data.AppUpdateRelease
 import com.example.data.AppUpdateUiState
+import com.example.data.BarcodeProductLookupService
 import com.example.data.InventoryDataSource
 import com.example.data.IraqiFxService
+import com.example.data.OnlineBarcodeProduct
 import com.example.data.SettingsRepository
 import com.example.model.AuditLog
 import com.example.model.DebtRecord
@@ -143,7 +145,8 @@ class InventoryViewModel(
     private val repository: InventoryDataSource,
     private val settingsRepository: SettingsRepository,
     private val currentUserId: String,
-    private val fxService: IraqiFxService = IraqiFxService()
+    private val fxService: IraqiFxService = IraqiFxService(),
+    private val barcodeLookupService: BarcodeProductLookupService = BarcodeProductLookupService()
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
@@ -542,6 +545,9 @@ class InventoryViewModel(
         return items.firstOrNull { it.barcode.trim().lowercase() == clean }
     }
 
+    suspend fun lookupBarcodeOnline(barcode: String): Result<OnlineBarcodeProduct?> =
+        barcodeLookupService.lookupBarcode(barcode)
+
     fun updateStocktakeDraft(itemId: String, actualQty: Long) {
         val clamped = actualQty.coerceIn(0L, 1_000_000L)
         _stocktakeDrafts.value = _stocktakeDrafts.value.toMutableMap().apply {
@@ -637,6 +643,57 @@ class InventoryViewModel(
                     _messages.send("تم حذف «${item.name}» من المخزون")
                 }.onFailure { err ->
                     _messages.send(err.localizedMessage ?: "تعذر حذف الصنف")
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
+    fun moveProductsToCategory(
+        items: List<InventoryItem>,
+        targetCategory: ProductCategory,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
+            _isMutating.value = true
+            try {
+                val result = repository.bulkMoveItemsToCategory(items, targetCategory)
+                result.onSuccess { movedCount ->
+                    if (movedCount == 0) {
+                        _messages.send("الأصناف المحددة موجودة بالفعل في قسم ${targetCategory.arabicLabel}")
+                    } else {
+                        _messages.send("تم نقل $movedCount صنف/دفعة إلى قسم ${targetCategory.arabicLabel} بنجاح")
+                    }
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر نقل الأصناف المحددة")
+                }
+            } finally {
+                _isMutating.value = false
+            }
+        }
+    }
+
+    fun deleteProducts(
+        items: List<InventoryItem>,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            if (!ensureCanEdit()) return@launch
+            _isMutating.value = true
+            try {
+                val result = repository.bulkDeleteItems(items)
+                result.onSuccess { deletedCount ->
+                    val removedIds = items.mapTo(mutableSetOf()) { it.id }
+                    _stocktakeDrafts.value = _stocktakeDrafts.value.filterKeys { it !in removedIds }
+                    _messages.send("تم حذف $deletedCount صنف/دفعة من المخزون بنجاح")
+                    onSuccess()
+                }.onFailure { err ->
+                    _messages.send(err.localizedMessage ?: "تعذر حذف الأصناف المحددة")
                 }
             } finally {
                 _isMutating.value = false

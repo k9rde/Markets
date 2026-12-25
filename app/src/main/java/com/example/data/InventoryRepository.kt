@@ -11,10 +11,12 @@ import com.example.model.ExpiryEvaluator
 import com.example.model.InventoryItem
 import com.example.model.ProductCategory
 import com.example.model.StockActionType
+import com.example.utils.PartnerInviteQrUtils
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -504,6 +506,115 @@ class InventoryRepository(
         }
     }
 
+    override suspend fun bulkMoveItemsToCategory(
+        items: List<InventoryItem>,
+        targetCategory: ProductCategory
+    ): Result<Int> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items"
+        return try {
+            val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
+            val candidates = items
+                .filter { it.id.isNotBlank() && it.categoryEnum() != targetCategory }
+                .distinctBy { it.id }
+            if (candidates.isEmpty()) return Result.success(0)
+
+            var movedCount = 0
+            // 2 writes per item (update + audit log) -> chunk at 200 items (<= 400 ops, below 500 batch limit)
+            candidates.chunked(200).forEach { chunk ->
+                db.runBatch { batch ->
+                    chunk.forEach { item ->
+                        val itemRef = itemsCollection(storeId).document(item.id)
+                        docPath = itemRef.path
+                        val updatePayload = buildMap<String, Any> {
+                            put("category", targetCategory.name)
+                            put("updatedByUid", uid)
+                            if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                            put("updatedAt", FieldValue.serverTimestamp())
+                        }
+                        batch.update(itemRef, updatePayload)
+
+                        val logRef = logsCollection(storeId).document()
+                        val logPayload = buildMap<String, Any> {
+                            put("userId", storeId)
+                            put("itemId", item.id)
+                            put("itemName", item.name)
+                            put("barcode", item.barcode.take(64))
+                            put("actionType", StockActionType.UPDATE.name)
+                            put("previousQty", item.quantity)
+                            put("newQty", item.quantity)
+                            put("difference", 0L)
+                            put("note", "نقل جماعي إلى قسم ${targetCategory.arabicLabel}")
+                            put("updatedByUid", uid)
+                            if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                            put("createdAt", FieldValue.serverTimestamp())
+                        }
+                        batch.set(logRef, logPayload)
+                    }
+                }.await()
+                movedCount += chunk.size
+            }
+
+            Result.success(movedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun bulkDeleteItems(items: List<InventoryItem>): Result<Int> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/inventory_items"
+        return try {
+            val uid = requireUserId()
+            val storeId = resolveActiveStoreId(uid)
+            val actorName = actorDisplayName()
+            val candidates = items
+                .filter { it.id.isNotBlank() }
+                .distinctBy { it.id }
+            if (candidates.isEmpty()) return Result.success(0)
+
+            var deletedCount = 0
+            // 2 writes per item (delete + audit log) -> chunk at 200 items (<= 400 ops, below 500 batch limit)
+            candidates.chunked(200).forEach { chunk ->
+                db.runBatch { batch ->
+                    chunk.forEach { item ->
+                        val itemRef = itemsCollection(storeId).document(item.id)
+                        docPath = itemRef.path
+                        batch.delete(itemRef)
+
+                        val logRef = logsCollection(storeId).document()
+                        val logPayload = buildMap<String, Any> {
+                            put("userId", storeId)
+                            put("itemId", item.id)
+                            put("itemName", item.name)
+                            put("barcode", item.barcode.take(64))
+                            put("actionType", StockActionType.DELETE.name)
+                            put("previousQty", item.quantity)
+                            put("newQty", 0L)
+                            put("difference", -item.quantity)
+                            put("note", "حذف جماعي من المخزون")
+                            put("updatedByUid", uid)
+                            if (actorName.isNotEmpty()) put("updatedByName", actorName)
+                            put("createdAt", FieldValue.serverTimestamp())
+                        }
+                        batch.set(logRef, logPayload)
+                    }
+                }.await()
+                deletedCount += chunk.size
+            }
+
+            Result.success(deletedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
     override fun observeDebts(userId: String): Flow<List<DebtRecord>> = flow {
         val path = "users/$userId/debts"
         emitAll(
@@ -776,11 +887,31 @@ class InventoryRepository(
         }
     }
 
+    private fun normalizeInviteCode(raw: String): String = PartnerInviteQrUtils.normalizeCode(raw)
+
+    private fun normalizeInvitePin(raw: String): String = PartnerInviteQrUtils.normalizePin(raw)
+
     private fun hashInvite(code: String, pin: String): String {
-        val input = "${code.trim().uppercase()}::${pin.trim()}"
+        val input = "${normalizeInviteCode(code)}::${normalizeInvitePin(pin)}"
         val bytes = java.security.MessageDigest.getInstance("SHA-256")
             .digest(input.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun mapInviteError(error: Exception): Exception {
+        val fsError = generateSequence<Throwable>(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        return when (fsError?.code) {
+            FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                IllegalStateException("تعذر الانضمام للمتجر بسبب صلاحيات الدعوة أو كونك منضماً مسبقاً أو امتلاء عدد الشركاء (15). تأكد من صحة الكود ورمز PIN واطلب كوداً جديداً من المالك.", error)
+            FirebaseFirestoreException.Code.NOT_FOUND ->
+                IllegalStateException("بيانات المتجر المطلوبة غير موجودة أو تم حذفها من قِبل المالك.", error)
+            FirebaseFirestoreException.Code.UNAVAILABLE,
+            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ->
+                IllegalStateException("تعذر الاتصال بالسحابة حالياً، تحقق من اتصال الإنترنت وحاول مرة أخرى.", error)
+            else -> error
+        }
     }
 
     override suspend fun createStoreInvite(
@@ -792,8 +923,8 @@ class InventoryRepository(
         var docPath = "stores"
         return try {
             val uid = requireUserId()
-            val cleanPin = pin.trim()
-            require(cleanPin.length == 4 && cleanPin.all { it.isDigit() }) { "رمز الأمان PIN يجب أن يكون 4 أرقام" }
+            val cleanPin = normalizeInvitePin(pin)
+            require(cleanPin.length == 4 && cleanPin.all { it in '0'..'9' }) { "رمز الأمان PIN يجب أن يكون 4 أرقام" }
             val cleanRole = if (role == "VIEWER") "VIEWER" else "EDITOR"
             val safeStoreName = storeName.trim().take(60).ifEmpty { "أسواقي" }
             val safeCurrency = currencySymbol.trim().take(10).ifEmpty { "د.ع" }
@@ -873,11 +1004,11 @@ class InventoryRepository(
         var docPath = "stores"
         return try {
             val uid = requireUserId()
-            val cleanCode = code.trim().uppercase()
-            val cleanPin = pin.trim()
+            val cleanCode = normalizeInviteCode(code)
+            val cleanPin = normalizeInvitePin(pin)
             val cleanName = partnerDisplayName.trim().take(100).ifEmpty { "شريك" }
             require(cleanCode.length >= 6) { "كود الدعوة غير صالح" }
-            require(cleanPin.length == 4 && cleanPin.all { it.isDigit() }) { "رمز الأمان PIN مكون من 4 أرقام" }
+            require(cleanPin.length == 4 && cleanPin.all { it in '0'..'9' }) { "رمز الأمان PIN مكون من 4 أرقام" }
 
             val inviteKey = hashInvite(cleanCode, cleanPin)
             val inviteRef = db.collection("store_invites").document(inviteKey)
@@ -887,51 +1018,68 @@ class InventoryRepository(
 
             val storeId = inviteSnap.getString("storeId") ?: throw IllegalStateException("معرف المتجر غير صالح")
             require(storeId != uid) { "لا يمكنك الانضمام لدعوة متجرك الخاص" }
-            val role = inviteSnap.getString("role") ?: "EDITOR"
+            val role = if (inviteSnap.getString("role") == "VIEWER") "VIEWER" else "EDITOR"
             val active = inviteSnap.getBoolean("active") ?: false
+            val singleUse = inviteSnap.getBoolean("singleUse") ?: true
+            val usedByUid = inviteSnap.getString("usedByUid").orEmpty()
             val expiresAtMillis = inviteSnap.getLong("expiresAtMillis") ?: 0L
-            require(active) { "هذه الدعوة مستخدمة مسبقاً أو غير صالحة" }
+            require(active) {
+                if (usedByUid == uid) "لقد استخدمت كود الدعوة هذا مسبقاً"
+                else "هذه الدعوة مستخدمة مسبقاً أو غير صالحة"
+            }
             require(expiresAtMillis == 0L || System.currentTimeMillis() < expiresAtMillis) {
                 "انتهت صلاحية كود الدعوة، اطلب كوداً جديداً من المالك"
             }
 
-            val storeRef = db.collection("stores").document(storeId)
-            val storeSnap = storeRef.get().await()
-            require(storeSnap.exists()) { "بيانات المتجر المطلوبة غير موجودة" }
-
-            val memberUids = (storeSnap.get("memberUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
-            require(!memberUids.contains(uid)) { "أنت شريك في هذا المتجر بالفعل" }
-            val editorUids = (storeSnap.get("editorUids") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
-            val memberRoles = (storeSnap.get("memberRoles") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
-            val memberNames = (storeSnap.get("memberNames") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }?.toMutableMap() ?: mutableMapOf()
-
-            memberUids.add(uid)
-            if (role == "EDITOR" && !editorUids.contains(uid)) editorUids.add(uid)
-            memberRoles[uid] = role
-            memberNames[uid] = cleanName
-
+            // Check only the partner's own user pointer (never read stores/{storeId} before membership!)
             val userMembershipRef = db.collection("users").document(uid)
+            val currentUserSnap = try {
+                userMembershipRef.get().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (currentUserSnap != null && currentUserSnap.exists() && currentUserSnap.getString("activeStoreId") == storeId) {
+                return Result.failure(IllegalStateException("أنت شريك في هذا المتجر بالفعل"))
+            }
+
+            val storeRef = db.collection("stores").document(storeId)
+            docPath = storeRef.path
 
             db.runBatch { batch ->
-                batch.update(
-                    storeRef,
-                    mapOf(
-                        "memberUids" to memberUids,
-                        "editorUids" to editorUids,
-                        "memberRoles" to memberRoles,
-                        "memberNames" to memberNames,
-                        "lastInviteKey" to inviteKey,
-                        "updatedAt" to FieldValue.serverTimestamp()
+                // Atomically add the partner to stores/{storeId} using FieldValue.arrayUnion & FieldPath
+                // so we never need read access to private store metadata prior to joining.
+                if (role == "EDITOR") {
+                    batch.update(
+                        storeRef,
+                        FieldPath.of("memberUids"), FieldValue.arrayUnion(uid),
+                        FieldPath.of("editorUids"), FieldValue.arrayUnion(uid),
+                        FieldPath.of("memberRoles", uid), role,
+                        FieldPath.of("memberNames", uid), cleanName,
+                        FieldPath.of("lastInviteKey"), inviteKey,
+                        FieldPath.of("updatedAt"), FieldValue.serverTimestamp()
                     )
-                )
-                batch.update(
-                    inviteRef,
-                    mapOf(
-                        "active" to false,
-                        "usedByUid" to uid,
-                        "updatedAt" to FieldValue.serverTimestamp()
+                } else {
+                    batch.update(
+                        storeRef,
+                        FieldPath.of("memberUids"), FieldValue.arrayUnion(uid),
+                        FieldPath.of("memberRoles", uid), role,
+                        FieldPath.of("memberNames", uid), cleanName,
+                        FieldPath.of("lastInviteKey"), inviteKey,
+                        FieldPath.of("updatedAt"), FieldValue.serverTimestamp()
                     )
-                )
+                }
+                if (singleUse) {
+                    batch.update(
+                        inviteRef,
+                        mapOf(
+                            "active" to false,
+                            "usedByUid" to uid,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
                 batch.set(
                     userMembershipRef,
                     mapOf(
@@ -950,7 +1098,7 @@ class InventoryRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
+            Result.failure(mapInviteError(e))
         }
     }
 

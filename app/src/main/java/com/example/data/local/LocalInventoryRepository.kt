@@ -286,6 +286,91 @@ class LocalInventoryRepository(
         }
     }
 
+    override suspend fun bulkMoveItemsToCategory(
+        items: List<InventoryItem>,
+        targetCategory: ProductCategory
+    ): Result<Int> {
+        return try {
+            val candidates = items
+                .filter { it.id.isNotBlank() && it.categoryEnum() != targetCategory }
+                .distinctBy { it.id }
+            if (candidates.isEmpty()) return Result.success(0)
+
+            val now = System.currentTimeMillis()
+            var movedCount = 0
+            database.withTransaction {
+                candidates.forEach { item ->
+                    val stored = dao.getItemById(item.id) ?: return@forEach
+                    if (stored.category == targetCategory.name) return@forEach
+                    dao.updateItem(
+                        stored.copy(
+                            category = targetCategory.name,
+                            updatedAtMillis = now
+                        )
+                    )
+                    dao.insertLog(
+                        LocalAuditLogEntity(
+                            id = UUID.randomUUID().toString(),
+                            itemId = stored.id,
+                            itemName = stored.name,
+                            barcode = stored.barcode.take(64),
+                            actionType = StockActionType.UPDATE.name,
+                            previousQty = stored.quantity,
+                            newQty = stored.quantity,
+                            difference = 0L,
+                            note = "نقل جماعي إلى قسم ${targetCategory.arabicLabel}",
+                            createdAtMillis = now
+                        )
+                    )
+                    movedCount++
+                }
+            }
+            Result.success(movedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun bulkDeleteItems(items: List<InventoryItem>): Result<Int> {
+        return try {
+            val candidates = items
+                .filter { it.id.isNotBlank() }
+                .distinctBy { it.id }
+            if (candidates.isEmpty()) return Result.success(0)
+
+            val now = System.currentTimeMillis()
+            var deletedCount = 0
+            database.withTransaction {
+                candidates.forEach { item ->
+                    val stored = dao.getItemById(item.id) ?: return@forEach
+                    dao.deleteItemById(stored.id)
+                    dao.insertLog(
+                        LocalAuditLogEntity(
+                            id = UUID.randomUUID().toString(),
+                            itemId = stored.id,
+                            itemName = stored.name,
+                            barcode = stored.barcode.take(64),
+                            actionType = StockActionType.DELETE.name,
+                            previousQty = stored.quantity,
+                            newQty = 0L,
+                            difference = -stored.quantity,
+                            note = "حذف جماعي من المخزون",
+                            createdAtMillis = now
+                        )
+                    )
+                    deletedCount++
+                }
+            }
+            Result.success(deletedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override fun observeDebts(userId: String): Flow<List<DebtRecord>> =
         dao.observeDebts().map { list -> list.map { it.toDomain() } }
 

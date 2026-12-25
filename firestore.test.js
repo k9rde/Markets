@@ -252,13 +252,17 @@ test("Two-factor invite security: partner with exact code + PIN joins as EDITOR 
     })
   );
 
+  // Bob (non-member) MUST NOT be able to read Alice's store doc before joining (root cause fix!)
+  await assertFails(bobDb.collection("stores").doc(ALICE_UID).get());
+
   // Bob atomically joins Alice's store using exact inviteKey, consumes single-use invite, and sets his active pointer
+  // Uses FieldValue.arrayUnion / FieldPath-style dot updates just like InventoryRepository.joinStoreWithInvite
   const joinBatch = bobDb.batch();
   joinBatch.update(bobDb.collection("stores").doc(ALICE_UID), {
     memberUids: [ALICE_UID, BOB_UID],
     editorUids: [ALICE_UID, BOB_UID],
-    memberRoles: { [ALICE_UID]: "OWNER", [BOB_UID]: "EDITOR" },
-    memberNames: { [ALICE_UID]: "صاحب الأسواق", [BOB_UID]: "شريك محرر" },
+    [`memberRoles.${BOB_UID}`]: "EDITOR",
+    [`memberNames.${BOB_UID}`]: "شريك محرر",
     lastInviteKey: inviteKey,
     updatedAt: new Date(Date.now() - 200),
   });
@@ -321,7 +325,7 @@ test("VIEWER partner: can read everything in real time, strictly denied all writ
 
   const viewerInviteKey = sha256Hex("ASWVIEWER1234::778899");
   const initBatch = aliceDb.batch();
-  initBatch.set(aliceDb.collection("stores").doc(ALICE_UID), validStorePayload(ALICE_UID));
+  initBatch.set(aliceDb.collection("stores").doc(ALICE_UID), validStorePayload(ALICE_UID, "أسواق الكرادة", { lastInviteKey: viewerInviteKey }));
   initBatch.set(aliceDb.collection("store_invites").doc(viewerInviteKey), validInvitePayload(ALICE_UID, "VIEWER"));
   await assertSucceeds(initBatch.commit());
 
@@ -346,20 +350,19 @@ test("VIEWER partner: can read everything in real time, strictly denied all writ
     charlieDb.collection("stores").doc(ALICE_UID).update({
       memberUids: [ALICE_UID, CHARLIE_UID],
       editorUids: [ALICE_UID, CHARLIE_UID],
-      memberRoles: { [ALICE_UID]: "OWNER", [CHARLIE_UID]: "EDITOR" },
-      memberNames: { [ALICE_UID]: "صاحب الأسواق", [CHARLIE_UID]: "مشاهد" },
+      [`memberRoles.${CHARLIE_UID}`]: "EDITOR",
+      [`memberNames.${CHARLIE_UID}`]: "مشاهد",
       lastInviteKey: viewerInviteKey,
       updatedAt: new Date(Date.now() - 100),
     })
   );
 
-  // Charlie joins properly as VIEWER
+  // Charlie joins properly as VIEWER without reading stores/{ALICE_UID} first (and with matching lastInviteKey)
   const joinBatch = charlieDb.batch();
   joinBatch.update(charlieDb.collection("stores").doc(ALICE_UID), {
     memberUids: [ALICE_UID, CHARLIE_UID],
-    editorUids: [ALICE_UID],
-    memberRoles: { [ALICE_UID]: "OWNER", [CHARLIE_UID]: "VIEWER" },
-    memberNames: { [ALICE_UID]: "صاحب الأسواق", [CHARLIE_UID]: "مشاهد" },
+    [`memberRoles.${CHARLIE_UID}`]: "VIEWER",
+    [`memberNames.${CHARLIE_UID}`]: "مشاهد",
     lastInviteKey: viewerInviteKey,
     updatedAt: new Date(Date.now() - 100),
   });
