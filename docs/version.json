@@ -1,12 +1,12 @@
 {
-  "versionCode": 1033,
-  "versionName": "1.2.33",
-  "tagName": "v1.2.33",
+  "versionCode": 1034,
+  "versionName": "1.2.34",
+  "tagName": "v1.2.34",
   "apkFileName": "markets.apk",
   "apkDownloadUrl": "https://k9rde.github.io/Markets/markets.apk",
   "fallbackApkUrl": "https://github.com/k9rde/Markets/releases/latest/download/markets.apk",
-  "apkSizeBytes": 0,
-  "apkSizeMb": "0.0 MB",
+  "apkSizeBytes": 43386841,
+  "apkSizeMb": "41.4 MB",
   "publishedDate": "2026-12-25",
   "changelog": [
     "حل مشكلة صلاحيات الانضمام للشركاء عبر كود الدعوة ورمز PIN بالكامل.",
