@@ -1,16 +1,18 @@
 {
-  "versionCode": 5,
-  "versionName": "1.2.2",
-  "tagName": "v1.2.2",
+  "versionCode": 1033,
+  "versionName": "1.2.33",
+  "tagName": "v1.2.33",
   "apkFileName": "markets.apk",
   "apkDownloadUrl": "https://k9rde.github.io/Markets/markets.apk",
   "fallbackApkUrl": "https://github.com/k9rde/Markets/releases/latest/download/markets.apk",
-  "apkSizeBytes": 43386833,
-  "apkSizeMb": "41.4 MB",
+  "apkSizeBytes": 0,
+  "apkSizeMb": "0.0 MB",
   "publishedDate": "2026-12-25",
   "changelog": [
-    "إضافة شريط التحكم المباشر بشفافية الزجاج (Liquid Glass) من الإعدادات بأداء فائق السلاسة 120Hz.",
-    "ترقية نظام التحديث المباشر بمصدرين (GitHub Pages + GitHub Releases) مع كسر التخزين المؤقت وفحص التوقيع.",
-    "إمكانية ربط حساب Google من وضع الضيف ونقل البيانات المحلية إلى السحابة تلقائياً."
+    "حل مشكلة صلاحيات الانضمام للشركاء عبر كود الدعوة ورمز PIN بالكامل.",
+    "إضافة باركود QR لدعوة الشريك مع خيار المسح بالكاميرا أو الإدخال اليدوي.",
+    "إضافة ميزة التحديد المفرد وتحديد الكل في المخزون للنقل بين الأقسام أو الحذف الجماعي.",
+    "جلب معلومات المنتج تلقائياً عبر الإنترنت عند مسح باركود جديد (الاسم، القسم، الوحدة، الشركة والحجم).",
+    "توحيد أيقونة التطبيق لتطابق شعار التطبيق نفسه وإصلاح بناء GitHub Actions التلقائي."
   ]
 }

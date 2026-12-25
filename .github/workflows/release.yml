@@ -96,7 +96,7 @@ jobs:
           REF_NAME: ${{ github.ref }}
         run: |
           python3 - <<'PY'
-          import json, os, re
+          import json, os, re, urllib.request
 
           manifest_path = "docs/version.json"
           with open(manifest_path, "r", encoding="utf-8") as f:
@@ -104,8 +104,32 @@ jobs:
 
           old_code = int(data.get("versionCode", 1))
           old_name = str(data.get("versionName", "1.0.0")).lstrip("vV")
-          new_code = old_code + 1
 
+          def parse_ver(s):
+              parts = [int(p) for p in re.findall(r"\d+", str(s))[:3]]
+              while len(parts) < 3:
+                  parts.append(0)
+              return tuple(parts)
+
+          best_parts = parse_ver(old_name)
+          # Never regress behind an already published GitHub Release tag
+          try:
+              req = urllib.request.Request(
+                  "https://api.github.com/repos/k9rde/Markets/releases?per_page=15",
+                  headers={"User-Agent": "markets-release-ci", "Accept": "application/vnd.github+json"},
+              )
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  releases = json.loads(resp.read().decode("utf-8"))
+              for rel in releases:
+                  tag_str = str(rel.get("tag_name", "")).lstrip("vV")
+                  if tag_str:
+                      cand = parse_ver(tag_str)
+                      if cand > best_parts:
+                          best_parts = cand
+          except Exception as exc:
+              print(f"Warning: could not fetch existing releases floor: {exc}")
+
+          new_code = old_code + 1
           input_tag = os.environ.get("INPUT_TAG", "").strip()
           ref_name = os.environ.get("REF_NAME", "").strip()
           event_name = os.environ.get("EVENT_NAME", "").strip()
@@ -115,11 +139,7 @@ jobs:
           elif ref_name.startswith("refs/tags/v"):
               new_name = ref_name[len("refs/tags/"):].lstrip("vV")
           else:
-              parts = [int(p) for p in re.findall(r"\d+", old_name)[:3]]
-              while len(parts) < 3:
-                  parts.append(0)
-              parts[2] += 1
-              new_name = f"{parts[0]}.{parts[1]}.{parts[2]}"
+              new_name = f"{best_parts[0]}.{best_parts[1]}.{best_parts[2] + 1}"
 
           tag = f"v{new_name}"
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
